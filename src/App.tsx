@@ -3,7 +3,7 @@ import { APP_VERSION, changelog } from "./changelog";
 import type { Pin } from "./domain/pin";
 import type { Repo } from "./storage/repo";
 import { CollectionScreen } from "./ui/CollectionScreen";
-import { needsBackup } from "./domain/backup";
+import { backupNudge } from "./domain/backup";
 import { BackupScreen } from "./ui/BackupScreen";
 import { CurrencyScreen } from "./ui/CurrencyScreen";
 import { ErrorNotice } from "./ui/ErrorNotice";
@@ -115,7 +115,7 @@ export const App = ({ repo }: { repo: Repo }) => {
         onOpen={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
         onAdd={() => go({ name: "form", pin: null, stored: false })}
         onBackup={() => go({ name: "backup" })}
-        backupNudge={needsBackup(collection.pins, collection.lastExportedAt) ? "You've changed things since your last backup." : null}
+        backupNudge={backupNudge(collection.pins, collection.lastExportedAt, new Date())}
         onCurrency={() => go({ name: "currency" })}
         onWhatsNew={() => {
           void collection.markVersionSeen().catch(() => undefined);

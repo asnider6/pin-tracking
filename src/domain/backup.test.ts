@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsBackup } from "./backup";
+import { backupNudge, needsBackup } from "./backup";
 import { newPin } from "./pin";
 
 const at = (iso: string) => newPin({ name: "A" }, new Date(iso));
@@ -15,5 +15,28 @@ describe("needsBackup", () => {
     const pin = at("2026-01-01T00:00:00Z");
     expect(needsBackup([pin], "2026-01-02T00:00:00Z")).toBe(false);
     expect(needsBackup([pin, at("2026-01-03T00:00:00Z")], "2026-01-02T00:00:00Z")).toBe(true);
+  });
+});
+
+describe("backupNudge", () => {
+  const pin = at("2026-01-01T00:00:00Z");
+  const now = new Date("2026-03-01T00:00:00Z");
+
+  it("says nothing when there are no pins", () => {
+    expect(backupNudge([], null, now)).toBeNull();
+  });
+  it("says nothing right after a backup with no changes since", () => {
+    expect(backupNudge([pin], "2026-02-20T00:00:00Z", now)).toBeNull();
+  });
+  it("mentions changes made since the last backup", () => {
+    expect(backupNudge([pin], "2025-12-31T00:00:00Z", new Date("2026-01-05T00:00:00Z"))).toBe(
+      "You've changed things since your last backup.",
+    );
+  });
+  it("asks for a backup when the last one is over 30 days old, even with no changes", () => {
+    expect(backupNudge([pin], "2026-01-15T00:00:00Z", now)).toBe("It's been a while since your last backup. Tap Backup to save a copy.");
+  });
+  it("does not nag at exactly 30 days", () => {
+    expect(backupNudge([pin], "2026-01-30T00:00:00Z", now)).toBeNull();
   });
 });

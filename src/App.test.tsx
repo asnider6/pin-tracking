@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { App } from "./App";
 import { APP_VERSION } from "./changelog";
+import { newPin } from "./domain/pin";
 import { openRepo } from "./storage/repo";
 
 afterEach(cleanup);
@@ -63,6 +64,14 @@ describe("App", () => {
     );
     expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't open your pins/);
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("reminds her to back up when the last backup is over a month old", async () => {
+    const repo = await freshRepo();
+    await repo.putPins([newPin({ name: "Stitch" }, new Date("2020-01-01T00:00:00Z"))]);
+    await repo.setMeta("lastExportedAt", "2020-01-02T00:00:00.000Z");
+    render(<App repo={repo} />);
+    expect(await screen.findByText(/been a while since your last backup/)).toBeTruthy();
   });
 
   it("saves a pin and shows it in the list", async () => {

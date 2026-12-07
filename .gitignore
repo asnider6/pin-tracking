@@ -4,3 +4,5 @@ dev-dist/
 .superpowers/
 .DS_Store
 *.local
+.wrangler
+.dev.vars*

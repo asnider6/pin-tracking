@@ -2,17 +2,32 @@
 
 Pin Ledger is a static site. The build output in `dist/` is everything; there is no server.
 
-## Publish on Cloudflare Pages (free)
+## Publish on Cloudflare (free)
 
-1. In the Cloudflare dashboard, go to Workers & Pages, then Create, then Pages, then Connect to Git, and pick the `pin-tracking` repo.
-2. Build command: `npm run build`. Build output directory: `dist`. Branch: `main` (merge the feature branch first).
-3. Save and deploy. Cloudflare gives you a `https://<name>.pages.dev` address. HTTPS is required for the offline app and storage features.
+Cloudflare now deploys static apps like this one as a Worker with static assets, using its `wrangler` command line tool. `wrangler.jsonc` in the repo tells it to publish the built `dist/` folder, and `wrangler` is a pinned dev dependency.
 
-Every push to `main` redeploys. The app updates itself the next time she opens it with a connection.
+### Option A: automatic deploys from GitHub (recommended)
+
+1. In the Cloudflare dashboard, go to Workers & Pages, then Create, then import a repository (Workers Builds), and pick the `pin-tracking` repo.
+2. Project name: `pin-ledger` (it must match `name` in `wrangler.jsonc`, and it becomes the address `https://pin-ledger.<your-subdomain>.workers.dev`).
+3. Production branch: `main`.
+4. Build command: `npm run build`.
+5. Deploy command: `npx wrangler deploy`.
+6. Non-production branch deploy command (the "preview" one): `npx wrangler versions upload`. This builds a preview address for other branches without touching the live app.
+7. Save and deploy. Every push to `main` redeploys.
+
+### Option B: deploy from your own machine
+
+```
+npx wrangler login      # once, opens a browser
+npm run deploy          # builds, then publishes dist/
+```
+
+HTTPS is required for the offline app and storage features, and both options give you it automatically.
 
 ## What to send her
 
-> Open this link in **Safari** on your iPhone: `https://<name>.pages.dev`
+> Open this link in **Safari** on your iPhone: `https://pin-ledger.<your-subdomain>.workers.dev`
 > Tap the **Share** button, then **Add to Home Screen**, then **Add**.
 > Open it from the new icon from then on. It works without internet.
 

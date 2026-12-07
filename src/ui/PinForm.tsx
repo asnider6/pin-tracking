@@ -22,6 +22,8 @@ type Props = {
   readonly checkDuplicates?: boolean;
   readonly onOpenPin?: (id: string) => void;
   readonly onMarkGotIt?: (pin: Pin) => void;
+  /** Makes and shares a picture of the pin. Only offered for pins that already exist. */
+  readonly onShare?: (pin: Pin) => Promise<void>;
 };
 
 const CONDITION_LABELS: Readonly<Record<Condition, string>> = { "": "Not recorded", mint: "Mint", good: "Good", flawed: "Flawed" };
@@ -67,6 +69,7 @@ export const PinForm = ({
   checkDuplicates = false,
   onOpenPin,
   onMarkGotIt,
+  onShare,
 }: Props) => {
   const [base] = useState<Pin>(() => initial ?? newPin());
   const [draft, setDraft] = useState<Draft>(() => toDraft(initial, defaultCurrency));
@@ -74,6 +77,7 @@ export const PinForm = ({
   const [photoMessage, setPhotoMessage] = useState<string | null>(null);
   const [askingDelete, setAskingDelete] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(() => hasDetails(initial));
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
@@ -86,6 +90,14 @@ export const PinForm = ({
     const used = result.pin.pricePaid?.currency ?? result.pin.estimatedValue?.currency;
     if (used !== undefined) onCurrencyUsed(used);
     return onSave(result.pin);
+  };
+
+  /** Shares the pin as she sees it now, even before saving. If the form has a mistake in it, shares the saved version. */
+  const share = () => {
+    if (onShare === undefined || initial === null) return undefined;
+    const result = fromDraft(draft, base, new Date());
+    setShareError(null);
+    return onShare(result.ok ? result.pin : initial).catch(() => setShareError("Couldn't share that pin. Try again."));
   };
 
   const choosePhoto = async (file: File | undefined) => {
@@ -368,12 +380,22 @@ export const PinForm = ({
             Duplicate
           </button>
         )}
+        {onShare !== undefined && initial !== null && (
+          <button type="button" onClick={() => void share()}>
+            Share
+          </button>
+        )}
         {onDelete !== undefined && initial !== null && (
           <button type="button" className="danger" onClick={() => setAskingDelete(true)}>
             Delete
           </button>
         )}
       </div>
+      {shareError !== null && (
+        <p className="error" role="alert">
+          {shareError}
+        </p>
+      )}
       {askingDelete && onDelete !== undefined && initial !== null && (
         <DeleteDialog pinName={initial.name} onConfirm={() => onDelete(initial.id)} onCancel={() => setAskingDelete(false)} />
       )}

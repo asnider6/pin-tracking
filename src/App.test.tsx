@@ -315,6 +315,31 @@ describe("App", () => {
     expect(screen.getByText("2 pins collected")).toBeTruthy();
   });
 
+  it("lists only for-trade pins on the Trade tab and can copy them", async () => {
+    const written: string[] = [];
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => void written.push(t) }, configurable: true });
+    const repo = await freshRepo();
+    await repo.putPins([newPin({ name: "Swap me", forTrade: true }), newPin({ name: "Keeper" })]);
+    render(<App repo={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Trade" }));
+    expect(screen.getByText("Swap me")).toBeTruthy();
+    expect(screen.queryByText("Keeper")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Copy as text" }));
+    expect(await screen.findByText(/Copied/)).toBeTruthy();
+    expect(written).toEqual(["Swap me"]);
+  });
+
+  it("offers Share on a saved pin but not on a new one", async () => {
+    const repo = await freshRepo();
+    await repo.putPins([newPin({ name: "Mickey" })]);
+    render(<App repo={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Mickey/ }));
+    expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Add pin" }));
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+  });
+
   it("shows the tab bar on the lists but not on the form", async () => {
     const repo = await freshRepo();
     render(<App repo={repo} />);

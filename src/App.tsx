@@ -8,6 +8,10 @@ import { backupNudge } from "./domain/backup";
 import { BackupScreen } from "./ui/BackupScreen";
 import { SetsScreen } from "./ui/SetsScreen";
 import { StatsScreen } from "./ui/StatsScreen";
+import { TradeScreen } from "./ui/TradeScreen";
+import { progressFor } from "./domain/sets";
+import { drawPinCard, drawTradeCards } from "./ui/renderScene";
+import { saveFile } from "./ui/saveFile";
 import { CurrencyScreen } from "./ui/CurrencyScreen";
 import { ErrorNotice } from "./ui/ErrorNotice";
 import { GotItSheet, type GotItDetails } from "./ui/GotItSheet";
@@ -40,6 +44,13 @@ const addedMessage = (pin: Pin, stored: boolean): string | null => {
 };
 
 /** `undoMs` is how long a delete can be undone; only tests change it. */
+/** A name that is safe as a file name. */
+const fileSafe = (name: string): string =>
+  name
+    .trim()
+    .replace(/[^\w-]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "pin";
+
 export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number }) => {
   const collection = useCollection(repo);
   const [view, setView] = useState<View>({ name: "list" });
@@ -148,6 +159,11 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
               : undefined
           }
           onDuplicate={stored ? (copy) => go({ name: "form", pin: copy, stored: false }) : undefined}
+          onShare={(shared) =>
+            drawPinCard(shared, progressFor(collection.pins, shared.series)).then(async (card) => {
+              await saveFile(card, `${fileSafe(shared.name)}.png`);
+            })
+          }
           onCancel={toList}
           checkDuplicates={view.fresh === true}
           onOpenPin={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
@@ -157,6 +173,28 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
             setGotIt(wanted);
           }}
         />
+      );
+    }
+
+    if (tab === "trade") {
+      return (
+        <>
+          <TradeScreen
+            pins={collection.pins}
+            view={collection.view}
+            onView={(next) => void attempt(() => collection.setView(next), "Couldn't change the view. Try again.")}
+            onOpen={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
+            onCopy={(text) => navigator.clipboard.writeText(text)}
+            onShare={async (shared) => {
+              const cards = await drawTradeCards(shared);
+              await cards.reduce<Promise<boolean>>(
+                async (previous, card, index) => ((await previous) ? saveFile(card, `for-trade-${index + 1}.png`) : false),
+                Promise.resolve(true),
+              );
+            }}
+          />
+          <TabBar active={tab} onChange={setTab} />
+        </>
       );
     }
 

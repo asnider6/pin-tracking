@@ -62,6 +62,7 @@ Run these on an actual iPhone and iPad. Record the date, device and iOS version,
 - [ ] Version 2.3.0: adding a pin with the name of one she already has shows "You already have this one" (or the wishlist note with **Mark as got it**) and still lets her save; editing a pin and the Duplicate button show no note.
 - [ ] Version 2.4.0: Delete asks "Delete “name”?"; after deleting, the Undo button shows for about 10 seconds above the tab bar and brings the pin back with its photo; after that it is gone.
 - [ ] Version 2.5.0: the Stats tab shows counts, spent and worth that match the Collection totals, and the CAD/USD switch there converts the figures.
+- [ ] Version 2.6.0: open a pin, tap Share, and the iPhone share sheet offers the picture (Save Image, Messages). Check the picture has the photo, name and set progress but no price. On the Trade tab, Copy as text pastes into Messages, and Share as image works with more than 12 pins (one picture per 12).
 
 ### Results
 

@@ -364,6 +364,44 @@ describe("PinForm", () => {
     });
   });
 
+  describe("share", () => {
+    it("shows Share only for a pin that already exists", () => {
+      setup(newPin({ name: "Saved" }), { onDelete: vi.fn(), onShare: vi.fn(async () => {}) });
+      expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
+      cleanup();
+      setup(null, { onShare: vi.fn(async () => {}) });
+      expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+    });
+
+    it("shares the pin as it is in the form, including edits not yet saved", async () => {
+      const onShare = vi.fn(async () => {});
+      setup(newPin({ name: "Old name" }), { onDelete: vi.fn(), onShare });
+      await userEvent.clear(screen.getByLabelText("Name"));
+      await userEvent.type(screen.getByLabelText("Name"), "New name");
+      await userEvent.click(screen.getByRole("button", { name: "Share" }));
+      expect(onShare).toHaveBeenCalledWith(expect.objectContaining({ name: "New name" }));
+    });
+
+    it("says what went wrong and stays in the form when sharing fails", async () => {
+      setup(newPin({ name: "Saved" }), {
+        onDelete: vi.fn(),
+        onShare: async () => Promise.reject(new Error("canvas")),
+      });
+      await userEvent.click(screen.getByRole("button", { name: "Share" }));
+      expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't share that pin/);
+      expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Saved");
+    });
+
+    it("shares the saved pin when the form has an error in it", async () => {
+      const onShare = vi.fn(async () => {});
+      const original = newPin({ name: "Saved" });
+      setup(original, { onDelete: vi.fn(), onShare });
+      await userEvent.type(screen.getByLabelText("Release year"), "abc");
+      await userEvent.click(screen.getByRole("button", { name: "Share" }));
+      expect(onShare).toHaveBeenCalledWith(original);
+    });
+  });
+
   describe("More details", () => {
     const isOpen = () => (document.querySelector("details.more") as HTMLDetailsElement).open;
     it("is closed for a new pin and for a pin with no details", () => {

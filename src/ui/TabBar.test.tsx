@@ -16,6 +16,10 @@ describe("TabBar", () => {
     render(<TabBar active="sets" onChange={() => {}} />);
     expect(screen.getByRole("button", { name: "Sets" }).getAttribute("aria-current")).toBe("page");
   });
+  it("includes the Trade tab", () => {
+    render(<TabBar active="trade" onChange={() => {}} />);
+    expect(screen.getByRole("button", { name: "Trade" }).getAttribute("aria-current")).toBe("page");
+  });
   it("includes the Stats tab", () => {
     render(<TabBar active="stats" onChange={() => {}} />);
     expect(screen.getByRole("button", { name: "Stats" }).getAttribute("aria-current")).toBe("page");

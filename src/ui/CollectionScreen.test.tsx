@@ -36,6 +36,7 @@ const Harness = ({
   onGotIt = () => {},
   updateNote = null,
   toast = null,
+  toastAction,
 }: {
   list?: readonly Pin[];
   scope?: "own" | "want";
@@ -44,6 +45,7 @@ const Harness = ({
   onGotIt?: (pin: Pin) => void;
   updateNote?: string | null;
   toast?: string | null;
+  toastAction?: { label: string; onAction: () => void };
 }) => {
   const [currency, setCurrency] = useState<Currency>("CAD");
   const [view, setView] = useState<CollectionView>("list");
@@ -65,6 +67,7 @@ const Harness = ({
       version="1.1.0"
       updateNote={updateNote}
       toast={toast}
+      toastAction={toastAction}
     />
   );
 };
@@ -263,6 +266,13 @@ describe("CollectionScreen", () => {
       await userEvent.click(screen.getByText("Ariel Wish"));
       expect(onOpen).toHaveBeenCalledWith(wanted.id);
     });
+  });
+
+  it("shows an Undo button on the message when given an action", async () => {
+    const onAction = vi.fn();
+    render(<Harness toast="Deleted Stitch" toastAction={{ label: "Undo", onAction }} />);
+    await userEvent.click(within(screen.getByRole("status")).getByRole("button", { name: "Undo" }));
+    expect(onAction).toHaveBeenCalledTimes(1);
   });
 
   it("shows the backup reminder when given one", () => {

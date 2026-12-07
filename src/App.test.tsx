@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { App } from "./App";
@@ -217,6 +217,87 @@ describe("App", () => {
       await userEvent.click(screen.getByRole("button", { name: "Duplicate" }));
       expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Stitch Pirate");
       expect(screen.queryByText("You already have this one")).toBeNull();
+    });
+  });
+
+  describe("deleting", () => {
+    const openAndDelete = async (name: string) => {
+      await userEvent.click(await screen.findByText(name));
+      await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+      await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+    };
+
+    it("asks first, then deletes and offers Undo", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Mickey" })]);
+      render(<App repo={repo} />);
+      await userEvent.click(await screen.findByText("Mickey"));
+      await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+      await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+      expect((await repo.listPins()).length).toBe(1);
+      await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+      await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+      const status = await screen.findByRole("status");
+      expect(status.textContent).toContain("Deleted “Mickey”");
+      expect(within(status).getByRole("button", { name: "Undo" })).toBeTruthy();
+      expect(await repo.listPins()).toEqual([]);
+    });
+
+    it("brings the pin back with the same id and photo when she taps Undo", async () => {
+      const repo = await freshRepo();
+      const pin = newPin({ name: "Mickey", photo: new Blob(["picture"], { type: "image/jpeg" }), setSize: 4 });
+      await repo.putPins([pin]);
+      render(<App repo={repo} />);
+      await openAndDelete("Mickey");
+      await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+      expect(await screen.findByText("Mickey")).toBeTruthy();
+      const [back] = await repo.listPins();
+      expect(back?.id).toBe(pin.id);
+      expect(back?.setSize).toBe(4);
+      expect(await back?.photo?.text()).toBe("picture");
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    });
+
+    it("stops offering Undo after the time is up, and the delete stays", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Mickey" })]);
+      render(<App repo={repo} undoMs={120} />);
+      await openAndDelete("Mickey");
+      expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
+      expect(await repo.listPins()).toEqual([]);
+    });
+
+    it("only offers Undo for the most recent delete", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Mickey" }), newPin({ name: "Minnie" })]);
+      render(<App repo={repo} />);
+      await openAndDelete("Mickey");
+      await openAndDelete("Minnie");
+      expect((await screen.findByRole("status")).textContent).toContain("Minnie");
+      await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(await screen.findByText("Minnie")).toBeTruthy();
+      expect(screen.queryByText("Mickey")).toBeNull();
+      expect((await repo.listPins()).map((p) => p.name)).toEqual(["Minnie"]);
+    });
+
+    it("says so and keeps the pin when it can't be deleted", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Mickey" })]);
+      render(
+        <App
+          repo={{
+            ...repo,
+            deletePin: async () => {
+              throw new Error("nope");
+            },
+          }}
+        />,
+      );
+      await openAndDelete("Mickey");
+      expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't delete/);
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+      expect((await repo.listPins()).length).toBe(1);
     });
   });
 

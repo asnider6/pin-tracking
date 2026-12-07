@@ -37,6 +37,8 @@ type Props = {
   readonly version: string;
   readonly updateNote?: string | null;
   readonly toast?: string | null;
+  /** A button shown on the message, such as Undo. The message stays until the app removes it. */
+  readonly toastAction?: { readonly label: string; readonly onAction: () => void };
 };
 
 const SORT_LABELS: Readonly<Record<SortKey, string>> = {
@@ -112,6 +114,7 @@ export const CollectionScreen = ({
   version,
   updateNote = null,
   toast = null,
+  toastAction,
 }: Props) => {
   const [filter, setFilter] = useState<Filter>(emptyFilter);
   const [sort, setSort] = useState<Sort>({ key: "dateAdded", direction: "desc" });
@@ -231,9 +234,14 @@ export const CollectionScreen = ({
       </footer>
 
       {toast !== null && (
-        <p role="status" className="toast">
-          <Sparkle />
+        <p role="status" className={toastAction === undefined ? "toast" : "toast undo"}>
+          {toastAction === undefined && <Sparkle />}
           {toast}
+          {toastAction !== undefined && (
+            <button type="button" onClick={toastAction.onAction}>
+              {toastAction.label}
+            </button>
+          )}
         </p>
       )}
 

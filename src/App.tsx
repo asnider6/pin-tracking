@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { APP_VERSION, changelog } from "./changelog";
 import { facetValues } from "./domain/collection";
 import { markGotIt, newPin, type Pin } from "./domain/pin";
@@ -13,6 +13,7 @@ import { GotItSheet, type GotItDetails } from "./ui/GotItSheet";
 import { PinForm } from "./ui/PinForm";
 import { TabBar, type Tab } from "./ui/TabBar";
 import { WhatsNewScreen } from "./ui/WhatsNewScreen";
+import { UNDO_MS } from "./ui/undo";
 import { useCollection } from "./ui/useCollection";
 
 /** `stored` tells the form whether the pin already exists (edit) or is new, e.g. a fresh duplicate. `fresh` marks a brand-new pin from Add pin. */
@@ -37,13 +38,22 @@ const addedMessage = (pin: Pin, stored: boolean): string | null => {
   return pin.isOwned ? "Added to your collection" : "Added to your wishlist";
 };
 
-export const App = ({ repo }: { repo: Repo }) => {
+/** `undoMs` is how long a delete can be undone; only tests change it. */
+export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number }) => {
   const collection = useCollection(repo);
   const [view, setView] = useState<View>({ name: "list" });
   const [problem, setProblem] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("collection");
   const [gotIt, setGotIt] = useState<Pin | null>(null);
+  /** The pin she just deleted, kept in memory so it can be put back. Only the latest one. */
+  const [undo, setUndo] = useState<Pin | null>(null);
+
+  useEffect(() => {
+    if (undo === null) return undefined;
+    const timer = setTimeout(() => setUndo(null), undoMs);
+    return () => clearTimeout(timer);
+  }, [undo, undoMs]);
   const go = (next: View) => {
     setProblem(null);
     setJustAdded(null);
@@ -61,6 +71,13 @@ export const App = ({ repo }: { repo: Repo }) => {
       return false;
     }
   };
+
+  const putBack = (pin: Pin) =>
+    void attempt(() => collection.save(pin), "Couldn't bring that pin back. Try again.").then((ok) => {
+      if (!ok) return;
+      setUndo(null);
+      setTab(pin.isOwned ? "collection" : "wishlist");
+    });
 
   const saveGotIt = (pin: Pin, details: GotItDetails) =>
     void attempt(() => collection.save(markGotIt(pin, details)), "Couldn't save that pin. Try again.").then((ok) => {
@@ -121,7 +138,12 @@ export const App = ({ repo }: { repo: Repo }) => {
           }
           onDelete={
             stored && pin !== null
-              ? (id) => void attempt(() => collection.remove(id), "Couldn't delete that pin. Try again.").then((ok) => ok && toList())
+              ? (id) =>
+                  void attempt(() => collection.remove(id), "Couldn't delete that pin. Try again.").then((ok) => {
+                    if (!ok) return;
+                    toList();
+                    setUndo(pin);
+                  })
               : undefined
           }
           onDuplicate={stored ? (copy) => go({ name: "form", pin: copy, stored: false }) : undefined}
@@ -174,7 +196,8 @@ export const App = ({ repo }: { repo: Repo }) => {
             void collection.markVersionSeen().catch(() => undefined);
             go({ name: "whatsnew" });
           }}
-          toast={justAdded}
+          toast={undo === null ? justAdded : `Deleted “${undo.name}”`}
+          toastAction={undo === null ? undefined : { label: "Undo", onAction: () => putBack(undo) }}
           version={APP_VERSION}
           updateNote={collection.lastSeenVersion === APP_VERSION ? null : `Updated to version ${APP_VERSION}. See what's new`}
         />

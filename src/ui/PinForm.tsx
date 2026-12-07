@@ -5,6 +5,7 @@ import { downscalePhoto } from "../storage/photo";
 import { findDuplicates } from "../domain/duplicates";
 import { lookupLinks, seriesDefaults } from "../domain/sets";
 import { addCharacters, fromDraft, toDraft, type Draft, type FieldErrors } from "./draft";
+import { DeleteDialog } from "./DeleteDialog";
 import { EDITION_LABELS } from "./FilterPanel";
 import { Thumb } from "./Thumb";
 
@@ -71,7 +72,7 @@ export const PinForm = ({
   const [draft, setDraft] = useState<Draft>(() => toDraft(initial, defaultCurrency));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [photoMessage, setPhotoMessage] = useState<string | null>(null);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [askingDelete, setAskingDelete] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(() => hasDetails(initial));
 
@@ -368,11 +369,14 @@ export const PinForm = ({
           </button>
         )}
         {onDelete !== undefined && initial !== null && (
-          <button type="button" className="danger" onClick={() => (confirmingDelete ? onDelete(initial.id) : setConfirmingDelete(true))}>
-            {confirmingDelete ? "Tap again to delete" : "Delete"}
+          <button type="button" className="danger" onClick={() => setAskingDelete(true)}>
+            Delete
           </button>
         )}
       </div>
+      {askingDelete && onDelete !== undefined && initial !== null && (
+        <DeleteDialog pinName={initial.name} onConfirm={() => onDelete(initial.id)} onCancel={() => setAskingDelete(false)} />
+      )}
     </form>
   );
 };

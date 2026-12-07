@@ -678,6 +678,23 @@ button {
   pointer-events: none;
   animation: toast-life 3.2s ease forwards;
 }
+.toast.undo {
+  width: calc(100% - 2 * var(--gutter));
+  justify-content: space-between;
+  border-radius: 20px;
+  bottom: calc(150px + env(safe-area-inset-bottom));
+  animation: none;
+  pointer-events: auto;
+}
+.toast.undo button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--gold);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--gold);
+  font-weight: 700;
+}
 @keyframes toast-life {
   0% {
     opacity: 0;
@@ -892,6 +909,10 @@ button {
   padding: 20px var(--gutter) calc(20px + env(safe-area-inset-bottom));
   background: var(--paper);
   border-radius: 20px 20px 0 0;
+}
+.sheet .form-actions button {
+  flex: 1;
+  margin-left: 0;
 }
 .sheet .form-actions {
   position: static;

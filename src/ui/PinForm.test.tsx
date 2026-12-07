@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { duplicatePin, newPin, type Currency, type Pin } from "../domain/pin";
@@ -154,14 +154,25 @@ describe("PinForm", () => {
     expect(copy).toMatchObject({ source: duplicatePin(original).source });
   });
 
-  it("asks twice before deleting", async () => {
+  it("asks by name before deleting, and does nothing until she confirms", async () => {
     const original = newPin({ name: "Gone" });
     const onDelete = vi.fn();
     setup(original, { onDelete });
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(onDelete).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Tap again to delete" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog.textContent).toContain("Gone");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(onDelete).toHaveBeenCalledWith(original.id);
+  });
+
+  it("closes the delete question without deleting when she cancels", async () => {
+    const onDelete = vi.fn();
+    setup(newPin({ name: "Keep" }), { onDelete });
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(onDelete).not.toHaveBeenCalled();
   });
 
   it("hides Duplicate and Delete when those handlers aren't given", () => {

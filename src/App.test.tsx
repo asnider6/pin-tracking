@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+import "fake-indexeddb/auto";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it } from "vitest";
+import { App } from "./App";
+import { openRepo } from "./storage/repo";
+
+afterEach(cleanup);
+
+const freshRepo = () => openRepo(`app-${crypto.randomUUID()}`);
+
+describe("App", () => {
+  it("keeps the form open and says so when a pin can't be saved", async () => {
+    const repo = await freshRepo();
+    render(
+      <App
+        repo={{
+          ...repo,
+          putPins: async () => {
+            throw new Error("quota exceeded");
+          },
+        }}
+      />,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "+ Add pin" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Stitch");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't save/);
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Stitch");
+  });
+
+  it("says so, with a way to retry, when her pins can't be opened", async () => {
+    const repo = await freshRepo();
+    render(
+      <App
+        repo={{
+          ...repo,
+          listPins: async () => {
+            throw new Error("connection lost");
+          },
+        }}
+      />,
+    );
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't open your pins/);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("saves a pin and shows it in the list", async () => {
+    const repo = await freshRepo();
+    render(<App repo={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "+ Add pin" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Stitch");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Stitch")).toBeTruthy();
+  });
+});

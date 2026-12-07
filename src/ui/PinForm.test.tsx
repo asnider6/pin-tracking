@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { duplicatePin, newPin, type Currency, type Pin } from "../domain/pin";
 import { PinForm } from "./PinForm";
 
 vi.mock("../storage/photo", () => ({
-  downscalePhoto: vi.fn(async (file: Blob) => (file.type === "image/heic" ? null : new Blob(["small"], { type: "image/jpeg" }))),
+  downscalePhoto: vi.fn((file: Blob) =>
+    file.type === "image/slow"
+      ? new Promise<Blob>((resolve) => {
+          (globalThis as any).__releasePhoto = () => resolve(new Blob(["slow"], { type: "image/jpeg" }));
+        })
+      : Promise.resolve(file.type === "image/heic" ? null : new Blob(["small"], { type: "image/jpeg" })),
+  ),
 }));
 
 afterEach(cleanup);
@@ -163,5 +169,19 @@ describe("PinForm", () => {
     setup();
     expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  });
+
+  it("keeps Save disabled while a photo is still being processed so the photo can't be dropped", async () => {
+    const { onSave } = setup();
+    await userEvent.type(screen.getByLabelText("Name"), "Slow");
+    await userEvent.upload(screen.getByLabelText("Photo"), new File(["raw"], "big.jpg", { type: "image/slow" }));
+    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    expect(screen.getByText("Processing photo…")).toBeTruthy();
+    await act(async () => (globalThis as any).__releasePhoto());
+    expect(await screen.findByText("Photo added")).toBeTruthy();
+    expect(save.disabled).toBe(false);
+    await userEvent.click(save);
+    expect(saved(onSave).photo).toBeInstanceOf(Blob);
   });
 });

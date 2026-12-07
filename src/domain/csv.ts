@@ -120,6 +120,36 @@ const parseYear = (text: string): number | null | undefined => {
   return /^\d{4}$/.test(t) ? Number(t) : undefined;
 };
 
+/** A readable date/time becomes ISO text; blank or unreadable becomes "" so it can never win a merge by accident. */
+const normalizeTimestamp = (text: string): string => {
+  const time = text.trim() === "" ? Number.NaN : Date.parse(text.trim());
+  return Number.isFinite(time) ? new Date(time).toISOString() : "";
+};
+
+const hash = (text: string, seed: number): string =>
+  Array.from(text)
+    .reduce((h, ch) => Math.imul(h ^ (ch.codePointAt(0) ?? 0), 16777619) >>> 0, seed)
+    .toString(16)
+    .padStart(8, "0");
+
+const contentKey = (row: CsvRow): string =>
+  JSON.stringify([row.name, row.category, row.source, row.series, row.manufacturer, row.dateAcquired, row.pricePaid, row.estimatedValue]);
+
+/** Rows with no id get one derived from their content (plus a counter for identical rows), so re-importing the same file finds the same pins. */
+const withStableIds = (rows: readonly CsvRow[]): readonly CsvRow[] =>
+  rows.reduce<{ readonly out: readonly CsvRow[]; readonly seen: ReadonlyMap<string, number> }>(
+    (acc, row) => {
+      if (row.id !== "") return { out: [...acc.out, row], seen: acc.seen };
+      const key = contentKey(row);
+      const n = (acc.seen.get(key) ?? 0) + 1;
+      return {
+        out: [...acc.out, { ...row, id: `row-${hash(key, 2166136261)}${hash(key, 84696351)}-${n}` }],
+        seen: new Map([...acc.seen, [key, n]]),
+      };
+    },
+    { out: [], seen: new Map() },
+  ).out;
+
 type RowResult = { readonly ok: true; readonly row: CsvRow } | { readonly ok: false; readonly error: string };
 
 const toRow = (cell: (column: string) => string, rowNumber: number): RowResult => {
@@ -142,7 +172,7 @@ const toRow = (cell: (column: string) => string, rowNumber: number): RowResult =
   return {
     ok: true,
     row: {
-      id: cell("id").trim() || crypto.randomUUID(),
+      id: cell("id").trim(),
       name: cell("name").trim(),
       isOwned: owned,
       pricePaid: paid.value,
@@ -150,8 +180,8 @@ const toRow = (cell: (column: string) => string, rowNumber: number): RowResult =
       source: cell("source"),
       category: cell("category"),
       notes: cell("notes"),
-      dateAdded: cell("date_added").trim(),
-      updatedAt: cell("updated_at").trim(),
+      dateAdded: normalizeTimestamp(cell("date_added")),
+      updatedAt: normalizeTimestamp(cell("updated_at")),
       editionType: oneOf(EDITION_TYPES, cell("edition_type"), ""),
       editionDetail: cell("edition_detail"),
       forTrade,
@@ -178,7 +208,7 @@ export const fromCSV = (text: string): { readonly rows: readonly CsvRow[]; reado
   }
   const results = body.map((cells, index) => toRow((column) => cells[columnIndex.get(column) ?? -1] ?? "", index + 2));
   return {
-    rows: results.flatMap((result) => (result.ok ? [result.row] : [])),
+    rows: withStableIds(results.flatMap((result) => (result.ok ? [result.row] : []))),
     errors: results.flatMap((result) => (result.ok ? [] : [result.error])),
   };
 };

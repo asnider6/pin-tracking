@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mergeImport } from "./merge";
-import { newPin, type Pin } from "./pin";
+import { EPOCH_ISO, newPin, type Pin } from "./pin";
 
 const at = (iso: string, partial: Partial<Pin> = {}): Pin => newPin({ ...partial, updatedAt: iso, dateAdded: iso });
 const t1 = "2026-01-01T00:00:00.000Z";
@@ -52,5 +52,22 @@ describe("mergeImport", () => {
     const { pins, summary } = mergeImport([], [a, { ...a, name: "Newest", updatedAt: t3 }, { ...a, name: "Mid", updatedAt: t2 }]);
     expect(summary).toEqual({ added: 1, updated: 0, unchanged: 0 });
     expect(pins.map((p) => p.name)).toEqual(["Newest"]);
+  });
+
+  it("stamps new pins that have no real timestamp with now, so they count as unsaved changes", () => {
+    const now = new Date("2026-12-06T12:00:00.000Z");
+    const handMade = at(EPOCH_ISO, { name: "From a spreadsheet" });
+    const { pins } = mergeImport([], [handMade], now);
+    expect(pins[0]?.updatedAt).toBe("2026-12-06T12:00:00.000Z");
+  });
+
+  it("re-importing a hand-made file changes nothing and never overwrites a later edit", () => {
+    const now = new Date("2026-12-06T12:00:00.000Z");
+    const handMade = at(EPOCH_ISO, { name: "Sheet row" });
+    const first = mergeImport([], [handMade], now);
+    const edited = first.pins.map((p) => ({ ...p, name: "Edited on phone", updatedAt: "2026-12-07T00:00:00.000Z" }));
+    const second = mergeImport(edited, [handMade], new Date("2026-12-08T00:00:00.000Z"));
+    expect(second.summary).toEqual({ added: 0, updated: 0, unchanged: 1 });
+    expect(second.pins[0]?.name).toBe("Edited on phone");
   });
 });

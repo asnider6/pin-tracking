@@ -6,7 +6,9 @@ const AMOUNT = /^(\d+)(?:\.(\d{1,2}))?$/;
 
 /** Blank means "not recorded" (null); a typed 0 is a real zero. Anything else that isn't a plain amount is rejected. */
 export const parseMoney = (text: string, currency: Currency): ParsedMoney => {
-  const cleaned = text.replace(/US|CA|\$|,|\s/gi, "");
+  const stripped = text.replace(/US|CA|\$|\s/gi, "");
+  // "12,50" is twelve dollars fifty (a decimal comma); "1,234" is one thousand two hundred thirty-four.
+  const cleaned = /^\d+,\d{1,2}$/.test(stripped) ? stripped.replace(",", ".") : stripped.replaceAll(",", "");
   if (cleaned === "") return { ok: true, value: null };
   const match = AMOUNT.exec(cleaned);
   if (!match) return { ok: false };

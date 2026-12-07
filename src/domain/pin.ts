@@ -26,6 +26,9 @@ export type Pin = {
   readonly characters: readonly string[];
 };
 
+/** A timestamp older than any real edit: rows with no usable updated_at get this so they never beat what is on the device. */
+export const EPOCH_ISO = "1970-01-01T00:00:00.000Z";
+
 export const newPin = (partial: Partial<Pin> = {}, now: Date = new Date()): Pin => ({
   id: crypto.randomUUID(),
   name: "",

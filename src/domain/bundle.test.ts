@@ -1,7 +1,7 @@
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { buildBundle, parseBundle } from "./bundle";
-import { newPin } from "./pin";
+import { EPOCH_ISO, newPin } from "./pin";
 
 const bytesOf = async (blob: Blob | null) => (blob === null ? null : Array.from(new Uint8Array(await blob.arrayBuffer())));
 const photo = new Blob([new Uint8Array([1, 2, 3, 250])], { type: "image/jpeg" });
@@ -45,10 +45,10 @@ describe("parseBundle", () => {
     expect(pins[0]?.pricePaid).toEqual({ cents: 1200, currency: "CAD" });
   });
 
-  it("fills blank dates with now", async () => {
+  it("dates a new pin now but never lets a row with no updated_at count as newer than the device", async () => {
     const { pins } = await parseBundle(strToU8("name\nA\n"));
     expect(pins[0]?.dateAdded).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-    expect(pins[0]?.updatedAt).toBe(pins[0]?.dateAdded);
+    expect(pins[0]?.updatedAt).toBe(EPOCH_ISO);
   });
 
   it("reports a zip with no pins.csv instead of throwing", async () => {

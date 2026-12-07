@@ -53,10 +53,12 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
   const [errors, setErrors] = useState<FieldErrors>({});
   const [photoMessage, setPhotoMessage] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const submit = () => {
+    if (photoBusy) return undefined;
     const result = fromDraft(draft, base, new Date());
     if (!result.ok) return setErrors(result.errors);
     setErrors({});
@@ -67,9 +69,15 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
 
   const choosePhoto = async (file: File | undefined) => {
     if (file === undefined) return;
-    const small = await downscalePhoto(file);
-    setPhotoMessage(small === null ? "Couldn't use that photo" : "Photo added");
-    if (small !== null) set("photo", small);
+    setPhotoBusy(true);
+    setPhotoMessage("Processing photo…");
+    try {
+      const small = await downscalePhoto(file);
+      setPhotoMessage(small === null ? "Couldn't use that photo" : "Photo added");
+      if (small !== null) set("photo", small);
+    } finally {
+      setPhotoBusy(false);
+    }
   };
 
   const addPending = () => setDraft((d) => ({ ...d, characters: addCharacters(d.characters, d.pendingCharacter), pendingCharacter: "" }));
@@ -236,7 +244,7 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
       </details>
 
       <div className="form-actions">
-        <button type="submit" className="primary">
+        <button type="submit" className="primary" disabled={photoBusy}>
           Save
         </button>
         {onDuplicate !== undefined && initial !== null && (

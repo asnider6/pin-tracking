@@ -12,10 +12,14 @@ afterEach(cleanup);
 const mine = newPin({ name: "Mine" });
 const theirs = newPin({ name: "Theirs" });
 
-const setup = (pins: readonly Pin[] = [mine], lastExportedAt: string | null = null) => {
-  const saveFile = vi.fn<(blob: Blob, filename: string) => void>();
+const setup = (
+  pins: readonly Pin[] = [mine],
+  lastExportedAt: string | null = null,
+  overrides: { saveFile?: (b: Blob, f: string) => Promise<boolean>; onImport?: (m: readonly Pin[]) => Promise<void> } = {},
+) => {
+  const saveFile = vi.fn<(blob: Blob, filename: string) => Promise<boolean>>(async () => true);
   const onExported = vi.fn<(at: string) => Promise<void>>(async () => {});
-  const onImport = vi.fn<(merged: readonly Pin[]) => Promise<void>>(async () => {});
+  const onImport = vi.fn<(merged: readonly Pin[]) => Promise<void>>(overrides.onImport ?? (async () => {}));
   render(
     <BackupScreen
       pins={pins}
@@ -23,7 +27,7 @@ const setup = (pins: readonly Pin[] = [mine], lastExportedAt: string | null = nu
       onImport={onImport}
       onExported={onExported}
       onBack={() => {}}
-      saveFile={saveFile}
+      saveFile={overrides.saveFile ?? saveFile}
     />,
   );
   return { saveFile, onExported, onImport };
@@ -73,5 +77,36 @@ describe("BackupScreen", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Apply import" })).toBeNull();
     expect(onImport).not.toHaveBeenCalled();
+  });
+
+  it("does not record an export when the file wasn't saved", async () => {
+    const { onExported } = setup([mine], null, { saveFile: async () => false });
+    await userEvent.click(screen.getByRole("button", { name: "Export backup" }));
+    expect(await screen.findByText("Backup wasn't saved. Try again.")).toBeTruthy();
+    expect(onExported).not.toHaveBeenCalled();
+  });
+
+  it("tells her when making the backup fails", async () => {
+    const { onExported } = setup([mine], null, {
+      saveFile: async () => {
+        throw new Error("boom");
+      },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Export backup" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't make the backup/);
+    expect(onExported).not.toHaveBeenCalled();
+  });
+
+  it("tells her when the import couldn't be saved and keeps the preview so she can retry", async () => {
+    const bytes = await buildBundle([theirs]);
+    setup([mine], null, {
+      onImport: async () => {
+        throw new Error("quota");
+      },
+    });
+    await chooseFile(new File([new Uint8Array(bytes)], "backup.zip", { type: "application/zip" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Apply import" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't save the imported pins/);
+    expect(screen.getByRole("button", { name: "Apply import" })).toBeTruthy();
   });
 });

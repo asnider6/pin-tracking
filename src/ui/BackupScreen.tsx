@@ -10,7 +10,7 @@ type Props = {
   readonly onImport: (merged: readonly Pin[]) => Promise<void>;
   readonly onExported: (at: string) => Promise<void>;
   readonly onBack: () => void;
-  readonly saveFile?: (blob: Blob, filename: string) => void;
+  readonly saveFile?: (blob: Blob, filename: string) => Promise<boolean>;
 };
 
 type Preview = {
@@ -27,13 +27,21 @@ const summaryText = (s: ImportSummary): string => `${s.added} added, ${s.updated
 export const BackupScreen = ({ pins, lastExportedAt, onImport, onExported, onBack, saveFile = defaultSaveFile }: Props) => {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
 
   const exportBackup = async () => {
-    const now = new Date();
-    const bytes = await buildBundle(pins);
-    saveFile(new Blob([new Uint8Array(bytes)], { type: "application/zip" }), `pin-ledger-${localDate(now)}.zip`);
-    await onExported(now.toISOString());
-    setDone("Backup saved.");
+    setDone(null);
+    setFailure(null);
+    try {
+      const now = new Date();
+      const bytes = await buildBundle(pins);
+      const saved = await saveFile(new Blob([new Uint8Array(bytes)], { type: "application/zip" }), `pin-ledger-${localDate(now)}.zip`);
+      if (!saved) return setDone("Backup wasn't saved. Try again.");
+      await onExported(now.toISOString());
+      return setDone("Backup saved.");
+    } catch {
+      return setFailure("Couldn't make the backup. Try again.");
+    }
   };
 
   const choose = async (file: File | undefined) => {
@@ -46,9 +54,14 @@ export const BackupScreen = ({ pins, lastExportedAt, onImport, onExported, onBac
 
   const apply = async () => {
     if (preview === null) return;
-    await onImport(preview.merged);
-    setPreview(null);
-    setDone("Import applied.");
+    try {
+      await onImport(preview.merged);
+      setFailure(null);
+      setPreview(null);
+      setDone("Import applied.");
+    } catch {
+      setFailure("Couldn't save the imported pins. Try again.");
+    }
   };
 
   return (
@@ -107,6 +120,11 @@ export const BackupScreen = ({ pins, lastExportedAt, onImport, onExported, onBac
           </div>
         )}
         {done !== null && <p role="status">{done}</p>}
+        {failure !== null && (
+          <p className="error" role="alert">
+            {failure}
+          </p>
+        )}
       </section>
     </div>
   );

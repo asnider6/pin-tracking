@@ -15,6 +15,7 @@ type State = {
 
 export type Collection = {
   readonly loaded: boolean;
+  readonly loadError: boolean;
   readonly pins: readonly Pin[];
   readonly display: DisplayContext;
   readonly lastEntryCurrency: Currency;
@@ -35,6 +36,7 @@ const upsert = (pins: readonly Pin[], pin: Pin): readonly Pin[] =>
 
 export const useCollection = (repo: Repo): Collection => {
   const [state, setState] = useState<State>(initial);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     void Promise.all([
@@ -43,16 +45,18 @@ export const useCollection = (repo: Repo): Collection => {
       repo.getMeta("displayCurrency"),
       repo.getMeta("lastEntryCurrency"),
       repo.getMeta("lastExportedAt"),
-    ]).then(([pins, rate, currency, entry, exported]) =>
-      setState({
-        loaded: true,
-        pins,
-        rate: parseStoredRate(rate),
-        currency: currency === "USD" ? "USD" : "CAD",
-        lastEntryCurrency: entry === "USD" ? "USD" : "CAD",
-        lastExportedAt: exported,
-      }),
-    );
+    ])
+      .then(([pins, rate, currency, entry, exported]) =>
+        setState({
+          loaded: true,
+          pins,
+          rate: parseStoredRate(rate),
+          currency: currency === "USD" ? "USD" : "CAD",
+          lastEntryCurrency: entry === "USD" ? "USD" : "CAD",
+          lastExportedAt: exported,
+        }),
+      )
+      .catch(() => setLoadError(true));
   }, [repo]);
 
   const setDisplayCurrency = useCallback(
@@ -109,6 +113,7 @@ export const useCollection = (repo: Repo): Collection => {
 
   return {
     loaded: state.loaded,
+    loadError,
     pins: state.pins,
     display,
     lastEntryCurrency: state.lastEntryCurrency,

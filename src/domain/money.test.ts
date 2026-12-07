@@ -44,4 +44,15 @@ describe("parseCurrency", () => {
     expect(parseCurrency("")).toBe("CAD");
     expect(parseCurrency("EUR")).toBe("CAD");
   });
+
+  describe("parseMoney with a decimal comma", () => {
+    it("reads a comma followed by one or two digits as the decimal point", () => {
+      expect(parseMoney("12,50", "CAD")).toEqual({ ok: true, value: { cents: 1250, currency: "CAD" } });
+      expect(parseMoney("1,5", "CAD")).toEqual({ ok: true, value: { cents: 150, currency: "CAD" } });
+    });
+    it("still treats a comma before three digits as a thousands separator", () => {
+      expect(parseMoney("1,234", "CAD")).toEqual({ ok: true, value: { cents: 123400, currency: "CAD" } });
+      expect(parseMoney("1,234.50", "CAD")).toEqual({ ok: true, value: { cents: 123450, currency: "CAD" } });
+    });
+  });
 });

@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import { fromCSV, toCSV, type CsvRow } from "./csv";
-import type { Pin } from "./pin";
+import { EPOCH_ISO, type Pin } from "./pin";
 
 const photoName = (pin: Pin): string => (pin.photo === null ? "" : `${pin.id}.jpg`);
 
@@ -22,7 +22,7 @@ const isZip = (bytes: Uint8Array): boolean => bytes[0] === 0x50 && bytes[1] === 
 const toPin = (row: CsvRow, photo: Blob | null, now: string): Pin => {
   const { photoFile: _photoFile, ...rest } = row;
   const dateAdded = row.dateAdded || now;
-  return { ...rest, photo, dateAdded, updatedAt: row.updatedAt || dateAdded };
+  return { ...rest, photo, dateAdded, updatedAt: row.updatedAt || EPOCH_ISO };
 };
 
 export type ParsedBundle = { readonly pins: readonly Pin[]; readonly errors: readonly string[] };

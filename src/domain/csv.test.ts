@@ -115,4 +115,22 @@ describe("toCSV / fromCSV", () => {
     expect(rows).toEqual([]);
     expect(errors).toEqual(["This file has no name column, so it doesn't look like a Pin Ledger backup."]);
   });
+
+  it("gives rows without an id the same ids every time, and distinct ids to identical rows", () => {
+    const text = "name,price_paid\nStitch,5\nStitch,5\nMinnie,7\n";
+    const first = fromCSV(text).rows.map((r) => r.id);
+    const second = fromCSV(text).rows.map((r) => r.id);
+    expect(second).toEqual(first);
+    expect(new Set(first).size).toBe(3);
+  });
+
+  it("keeps an explicit id", () => {
+    expect(fromCSV("id,name\nmine-1,Stitch\n").rows[0]?.id).toBe("mine-1");
+  });
+
+  it("normalizes timestamps to ISO and treats unreadable ones as blank", () => {
+    const { rows } = fromCSV("id,name,updated_at,date_added\na,A,2026-12-04T10:00:00Z,nonsense\nb,B,,\n");
+    expect(rows[0]).toMatchObject({ updatedAt: "2026-12-04T10:00:00.000Z", dateAdded: "" });
+    expect(rows[1]).toMatchObject({ updatedAt: "", dateAdded: "" });
+  });
 });

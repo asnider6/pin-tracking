@@ -53,3 +53,11 @@ Run these on an actual iPhone and iPad. Record the date, device and iOS version,
 ### Results
 
 _Not run yet._
+
+## Releasing a change
+
+1. Add an entry at the top of `src/changelog.ts` in plain language (it's what she reads on the What's new page).
+2. Set the same version in `package.json`. A test fails if they differ, so a release can't skip the changelog.
+3. `npm run verify`, commit, push to `main`. Cloudflare deploys it; she sees "Updated to version X" the next time she opens the app (it can take a second open for the new version to load).
+
+Use a patch bump (1.1.1) for fixes, a minor bump (1.2.0) for new things she'll notice.

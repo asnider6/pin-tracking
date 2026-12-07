@@ -28,7 +28,17 @@ const stitch = newPin({
 });
 const pins: readonly Pin[] = [mickey, stitch];
 
-const Harness = ({ list = pins, onOpen = () => {} }: { list?: readonly Pin[]; onOpen?: (id: string) => void }) => {
+const Harness = ({
+  list = pins,
+  onOpen = () => {},
+  onWhatsNew = () => {},
+  updateNote = null,
+}: {
+  list?: readonly Pin[];
+  onOpen?: (id: string) => void;
+  onWhatsNew?: () => void;
+  updateNote?: string | null;
+}) => {
   const [currency, setCurrency] = useState<Currency>("CAD");
   const display: DisplayContext = { currency, rate };
   return (
@@ -40,6 +50,9 @@ const Harness = ({ list = pins, onOpen = () => {} }: { list?: readonly Pin[]; on
       onAdd={() => {}}
       onBackup={() => {}}
       onCurrency={() => {}}
+      onWhatsNew={onWhatsNew}
+      version="1.1.0"
+      updateNote={updateNote}
     />
   );
 };
@@ -124,6 +137,21 @@ describe("CollectionScreen", () => {
     expect(screen.getByRole("button", { name: "CAD/USD rate" })).toBeTruthy();
   });
 
+  it("shows the version and opens What's new from the footer", async () => {
+    const onWhatsNew = vi.fn();
+    render(<Harness onWhatsNew={onWhatsNew} />);
+    expect(screen.getByText(/Version 1\.1\.0/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "What's new" }));
+    expect(onWhatsNew).toHaveBeenCalled();
+  });
+
+  it("announces an update and opens What's new from the note", async () => {
+    const onWhatsNew = vi.fn();
+    render(<Harness onWhatsNew={onWhatsNew} updateNote="Updated to version 1.1.0. See what's new" />);
+    await userEvent.click(screen.getByRole("button", { name: "Updated to version 1.1.0. See what's new" }));
+    expect(onWhatsNew).toHaveBeenCalled();
+  });
+
   it("shows the backup reminder when given one", () => {
     render(
       <CollectionScreen
@@ -134,6 +162,8 @@ describe("CollectionScreen", () => {
         onAdd={() => {}}
         onBackup={() => {}}
         onCurrency={() => {}}
+        onWhatsNew={() => {}}
+        version="1.1.0"
         backupNudge="You've changed things since your last backup."
       />,
     );

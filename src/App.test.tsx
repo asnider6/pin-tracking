@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { App } from "./App";
+import { APP_VERSION } from "./changelog";
 import { openRepo } from "./storage/repo";
 
 afterEach(cleanup);
@@ -71,5 +72,23 @@ describe("App", () => {
     await userEvent.type(screen.getByLabelText("Name"), "Stitch");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Stitch")).toBeTruthy();
+  });
+
+  it("says nothing on first install, then announces an update once and marks it seen", async () => {
+    const first = await freshRepo();
+    render(<App repo={first} />);
+    await screen.findByRole("button", { name: "+ Add pin" });
+    expect(screen.queryByRole("button", { name: /Updated to version/ })).toBeNull();
+    expect(await first.getMeta("lastSeenVersion")).toBe(APP_VERSION);
+    cleanup();
+
+    const updated = await freshRepo();
+    await updated.setMeta("lastSeenVersion", "0.0.1");
+    render(<App repo={updated} />);
+    await userEvent.click(await screen.findByRole("button", { name: new RegExp(`Updated to version ${APP_VERSION}`) }));
+    expect(await screen.findByText(new RegExp(`You have version ${APP_VERSION}`))).toBeTruthy();
+    expect(await updated.getMeta("lastSeenVersion")).toBe(APP_VERSION);
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("button", { name: /Updated to version/ })).toBeNull();
   });
 });

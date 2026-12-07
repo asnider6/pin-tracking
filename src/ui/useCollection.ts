@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { APP_VERSION } from "../changelog";
 import type { DisplayContext } from "../domain/collection";
 import { defaultRate, isValidRate, parseStoredRate, type Rate } from "../domain/currency";
 import type { Currency, Pin } from "../domain/pin";
@@ -11,6 +12,7 @@ type State = {
   readonly currency: Currency;
   readonly lastEntryCurrency: Currency;
   readonly lastExportedAt: string | null;
+  readonly lastSeenVersion: string;
 };
 
 export type Collection = {
@@ -20,6 +22,8 @@ export type Collection = {
   readonly display: DisplayContext;
   readonly lastEntryCurrency: Currency;
   readonly lastExportedAt: string | null;
+  readonly lastSeenVersion: string;
+  readonly markVersionSeen: () => Promise<void>;
   readonly setLastExportedAt: (at: string) => Promise<void>;
   readonly setRate: (rate: Rate) => Promise<void>;
   readonly setLastEntryCurrency: (currency: Currency) => Promise<void>;
@@ -29,7 +33,15 @@ export type Collection = {
   readonly replaceAll: (pins: readonly Pin[]) => Promise<void>;
 };
 
-const initial: State = { loaded: false, pins: [], rate: defaultRate, currency: "CAD", lastEntryCurrency: "CAD", lastExportedAt: null };
+const initial: State = {
+  loaded: false,
+  pins: [],
+  rate: defaultRate,
+  currency: "CAD",
+  lastEntryCurrency: "CAD",
+  lastExportedAt: null,
+  lastSeenVersion: APP_VERSION,
+};
 
 const upsert = (pins: readonly Pin[], pin: Pin): readonly Pin[] =>
   pins.some((p) => p.id === pin.id) ? pins.map((p) => (p.id === pin.id ? pin : p)) : [...pins, pin];
@@ -45,8 +57,11 @@ export const useCollection = (repo: Repo): Collection => {
       repo.getMeta("displayCurrency"),
       repo.getMeta("lastEntryCurrency"),
       repo.getMeta("lastExportedAt"),
+      repo.getMeta("lastSeenVersion"),
     ])
-      .then(([pins, rate, currency, entry, exported]) =>
+      .then(([pins, rate, currency, entry, exported, seen]) => {
+        // A first install has nothing to announce, so it starts out as having seen this version.
+        if (seen === null) void repo.setMeta("lastSeenVersion", APP_VERSION).catch(() => undefined);
         setState({
           loaded: true,
           pins,
@@ -54,8 +69,9 @@ export const useCollection = (repo: Repo): Collection => {
           currency: currency === "USD" ? "USD" : "CAD",
           lastEntryCurrency: entry === "USD" ? "USD" : "CAD",
           lastExportedAt: exported,
-        }),
-      )
+          lastSeenVersion: seen ?? APP_VERSION,
+        });
+      })
       .catch(() => setLoadError(true));
   }, [repo]);
 
@@ -80,6 +96,10 @@ export const useCollection = (repo: Repo): Collection => {
     },
     [repo],
   );
+  const markVersionSeen = useCallback(async () => {
+    setState((s) => ({ ...s, lastSeenVersion: APP_VERSION }));
+    await repo.setMeta("lastSeenVersion", APP_VERSION);
+  }, [repo]);
   const setRate = useCallback(
     async (rate: Rate) => {
       if (!isValidRate(rate.cadPerUsd)) return;
@@ -120,6 +140,8 @@ export const useCollection = (repo: Repo): Collection => {
     setLastEntryCurrency,
     setRate,
     lastExportedAt: state.lastExportedAt,
+    lastSeenVersion: state.lastSeenVersion,
+    markVersionSeen,
     setLastExportedAt,
     setDisplayCurrency,
     save,

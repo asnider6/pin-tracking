@@ -200,4 +200,39 @@ describe("PinForm", () => {
     setup();
     expect(screen.getByText(/Edition, characters, maker, series, condition/)).toBeTruthy();
   });
+
+  it("explains every field with a short description", () => {
+    setup();
+    const labels = [
+      "Photo",
+      "Name",
+      "Price paid",
+      "Estimated value",
+      "Where you got it",
+      "Category",
+      "Notes",
+      "Edition",
+      "Edition detail",
+      "For trade",
+      "Date acquired",
+      "Condition",
+      "Series",
+      "Release year",
+      "Maker",
+      "Characters",
+    ];
+    const missing = labels.filter((label) => {
+      const control = screen.getByLabelText(label);
+      return (control.closest(".field")?.querySelector(".hint") ?? null) === null;
+    });
+    expect(missing).toEqual([]);
+    expect(screen.getByText(/Own means it's in your collection/)).toBeTruthy();
+  });
+
+  it("suggests ready-made categories she can pick or ignore", () => {
+    setup();
+    const options = Array.from(document.querySelectorAll("#category-options option")).map((o) => (o as HTMLOptionElement).value);
+    expect(options).toEqual(expect.arrayContaining(["Mystery", "Park exclusive", "Hidden Mickey"]));
+    expect(options).toContain("Anniversary");
+  });
 });

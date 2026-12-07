@@ -15,6 +15,9 @@ type Props = {
   readonly onBackup: () => void;
   readonly onCurrency: () => void;
   readonly backupNudge?: string | null;
+  readonly onWhatsNew: () => void;
+  readonly version: string;
+  readonly updateNote?: string | null;
 };
 
 const SORT_LABELS: Readonly<Record<SortKey, string>> = {
@@ -67,7 +70,19 @@ const PinRow = ({ pin, display, onOpen }: { pin: Pin; display: DisplayContext; o
   );
 };
 
-export const CollectionScreen = ({ pins, display, onDisplayCurrency, onOpen, onAdd, onBackup, onCurrency, backupNudge = null }: Props) => {
+export const CollectionScreen = ({
+  pins,
+  display,
+  onDisplayCurrency,
+  onOpen,
+  onAdd,
+  onBackup,
+  onCurrency,
+  backupNudge = null,
+  onWhatsNew,
+  version,
+  updateNote = null,
+}: Props) => {
   const [filter, setFilter] = useState<Filter>(emptyFilter);
   const [sort, setSort] = useState<Sort>({ key: "dateAdded", direction: "desc" });
 
@@ -89,6 +104,11 @@ export const CollectionScreen = ({ pins, display, onDisplayCurrency, onOpen, onA
         </div>
       </header>
 
+      {updateNote !== null && (
+        <button type="button" className="nudge update-note" onClick={onWhatsNew}>
+          {updateNote}
+        </button>
+      )}
       {backupNudge !== null && <p className="nudge">{backupNudge}</p>}
 
       <div className="controls">
@@ -165,6 +185,13 @@ export const CollectionScreen = ({ pins, display, onDisplayCurrency, onOpen, onA
           ))}
         </ul>
       )}
+
+      <footer className="app-footer">
+        <span>Version {version}</span>
+        <button type="button" onClick={onWhatsNew}>
+          What's new
+        </button>
+      </footer>
 
       <button type="button" className="fab" onClick={onAdd}>
         + Add pin

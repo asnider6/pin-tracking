@@ -1,0 +1,32 @@
+export type ChangelogEntry = { readonly version: string; readonly date: string; readonly changes: readonly string[] };
+
+/** Newest first. Written for the person using the app, not for developers. A test keeps the top entry in step with package.json. */
+export const changelog: readonly ChangelogEntry[] = [
+  {
+    version: "1.1.0",
+    date: "2026-12-06",
+    changes: [
+      "Every field now has a short description, and most have an example.",
+      "Category now suggests Mystery, Park exclusive, Hidden Mickey and more. You can still type your own.",
+      "More details is easier to spot and says what is inside it.",
+      "New What's new page, and the version number at the bottom of your list.",
+      "The Rate button is now called CAD/USD rate.",
+    ],
+  },
+  {
+    version: "1.0.1",
+    date: "2026-12-06",
+    changes: ["Fixed pins failing to save on iPhone, especially ones with a photo.", "If a pin can't be saved, the message now says why."],
+  },
+  {
+    version: "1.0.0",
+    date: "2026-12-06",
+    changes: [
+      "First release: keep track of pins you own and want, with a photo, what you paid and what it could sell for in CAD or USD.",
+      "Sort and filter by category, maker, series, character and more.",
+      "Back up your collection to a file and restore it later.",
+    ],
+  },
+];
+
+export const APP_VERSION: string = changelog[0]?.version ?? "0.0.0";

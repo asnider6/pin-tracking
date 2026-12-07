@@ -19,6 +19,17 @@ type Props = {
 
 const CONDITION_LABELS: Readonly<Record<Condition, string>> = { "": "Not recorded", mint: "Mint", good: "Good", flawed: "Flawed" };
 const MAKER_SUGGESTIONS = ["LoungeFly", "PALM"] as const;
+/** Only suggestions: she can type any category. They avoid overlapping the Edition field. */
+const CATEGORY_SUGGESTIONS = [
+  "Mystery",
+  "Park exclusive",
+  "Hidden Mickey",
+  "Anniversary",
+  "Event",
+  "Cast member",
+  "Starter set",
+  "Trader",
+] as const;
 
 const Field = ({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: ReactNode }) => (
   <div className="field">
@@ -104,6 +115,7 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
         <Thumb photo={draft.photo} owned={draft.isOwned} />
         <div className="field">
           <label htmlFor="photo">Photo</label>
+          <small className="hint">One picture of the pin. Take one now or choose one from your photos.</small>
           <input id="photo" type="file" accept="image/*" onChange={(e) => void choosePhoto(e.target.files?.[0])} />
           {photoMessage !== null && <p role="status">{photoMessage}</p>}
           {draft.photo !== null && (
@@ -114,10 +126,11 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
         </div>
       </div>
 
-      <Field id="name" label="Name" error={errors.name}>
+      <Field id="name" label="Name" hint="Any name you will recognize, like the character and the design." error={errors.name}>
         <input id="name" placeholder="e.g. Stitch with ice cream" value={draft.name} onChange={(e) => set("name", e.target.value)} />
       </Field>
 
+      <small className="hint">Own means it's in your collection. Want means it's on your wishlist.</small>
       <div className="segmented" role="group" aria-label="Ownership">
         <button type="button" aria-pressed={draft.isOwned} onClick={() => set("isOwned", true)}>
           Own
@@ -149,7 +162,7 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
         </div>
       </Field>
 
-      <Field id="source" label="Where you got it">
+      <Field id="source" label="Where you got it" hint="The park, store, website or person it came from.">
         <input
           id="source"
           placeholder="e.g. Disneyland, Pin Trader, a trade"
@@ -170,8 +183,8 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
           onChange={(e) => set("category", e.target.value)}
         />
       </Field>
-      <Suggestions id="category-options" values={facetValues(pins, "category")} />
-      <Field id="notes" label="Notes">
+      <Suggestions id="category-options" values={facetValues(pins, "category", CATEGORY_SUGGESTIONS)} />
+      <Field id="notes" label="Notes" hint="Anything else worth remembering, like the story behind it or who you traded with.">
         <textarea
           id="notes"
           rows={3}
@@ -187,7 +200,11 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
           <small>Edition, characters, maker, series, condition, date and more</small>
         </summary>
         <div className="more-grid">
-          <Field id="edition" label="Edition">
+          <Field
+            id="edition"
+            label="Edition"
+            hint="Open is sold normally. Limited Edition has a set number made. Limited Release is only sold for a short time."
+          >
             <select id="edition" value={draft.editionType} onChange={(e) => set("editionType", e.target.value as EditionType)}>
               {Object.entries(EDITION_LABELS).map(([value, text]) => (
                 <option key={value} value={value}>
@@ -196,7 +213,7 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
               ))}
             </select>
           </Field>
-          <Field id="edition-detail" label="Edition detail">
+          <Field id="edition-detail" label="Edition detail" hint="The numbers printed on the pin or its card, like LE 500 or #123.">
             <input
               id="edition-detail"
               placeholder="LE 500, #123"
@@ -204,14 +221,17 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
               onChange={(e) => set("editionDetail", e.target.value)}
             />
           </Field>
-          <label className="check" htmlFor="for-trade">
-            <input id="for-trade" type="checkbox" checked={draft.forTrade} onChange={(e) => set("forTrade", e.target.checked)} />
-            <span>For trade</span>
-          </label>
-          <Field id="date-acquired" label="Date acquired">
+          <div className="field">
+            <label className="check" htmlFor="for-trade">
+              <input id="for-trade" type="checkbox" checked={draft.forTrade} onChange={(e) => set("forTrade", e.target.checked)} />
+              <span>For trade</span>
+            </label>
+            <small className="hint">Tick this if you would be happy to trade this one.</small>
+          </div>
+          <Field id="date-acquired" label="Date acquired" hint="The day you got it, if you know.">
             <input id="date-acquired" type="date" value={draft.dateAcquired} onChange={(e) => set("dateAcquired", e.target.value)} />
           </Field>
-          <Field id="condition" label="Condition">
+          <Field id="condition" label="Condition" hint="Mint is perfect. Good has light wear. Flawed has a visible defect.">
             <select id="condition" value={draft.condition} onChange={(e) => set("condition", e.target.value as Condition)}>
               {Object.entries(CONDITION_LABELS).map(([value, text]) => (
                 <option key={value} value={value}>
@@ -220,18 +240,18 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
               ))}
             </select>
           </Field>
-          <Field id="series" label="Series">
+          <Field id="series" label="Series" hint="The set it belongs to, like a lanyard set or a yearly collection.">
             <input id="series" list="series-options" value={draft.series} onChange={(e) => set("series", e.target.value)} />
           </Field>
           <Suggestions id="series-options" values={facetValues(pins, "series")} />
-          <Field id="release-year" label="Release year" error={errors.releaseYear}>
+          <Field id="release-year" label="Release year" hint="The year it came out, like 2024." error={errors.releaseYear}>
             <input id="release-year" inputMode="numeric" value={draft.releaseYear} onChange={(e) => set("releaseYear", e.target.value)} />
           </Field>
-          <Field id="maker" label="Maker">
+          <Field id="maker" label="Maker" hint="The brand that made it, like LoungeFly or PALM.">
             <input id="maker" list="maker-options" value={draft.manufacturer} onChange={(e) => set("manufacturer", e.target.value)} />
           </Field>
           <Suggestions id="maker-options" values={facetValues(pins, "manufacturer", MAKER_SUGGESTIONS)} />
-          <Field id="characters" label="Characters">
+          <Field id="characters" label="Characters" hint="Who is on the pin. Add as many as you like to find them later.">
             <ul className="chips" aria-label="Characters on this pin">
               {draft.characters.map((name) => (
                 <li key={name}>

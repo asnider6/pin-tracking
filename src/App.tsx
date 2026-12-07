@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { APP_VERSION, changelog } from "./changelog";
 import type { Pin } from "./domain/pin";
 import type { Repo } from "./storage/repo";
 import { CollectionScreen } from "./ui/CollectionScreen";
@@ -7,6 +8,7 @@ import { BackupScreen } from "./ui/BackupScreen";
 import { CurrencyScreen } from "./ui/CurrencyScreen";
 import { ErrorNotice } from "./ui/ErrorNotice";
 import { PinForm } from "./ui/PinForm";
+import { WhatsNewScreen } from "./ui/WhatsNewScreen";
 import { useCollection } from "./ui/useCollection";
 
 /** `stored` tells the form whether the pin already exists (edit) or is new, e.g. a fresh duplicate. */
@@ -14,6 +16,7 @@ type View =
   | { readonly name: "list" }
   | { readonly name: "backup" }
   | { readonly name: "currency" }
+  | { readonly name: "whatsnew" }
   | { readonly name: "form"; readonly pin: Pin | null; readonly stored: boolean };
 
 /** The browser's name for what went wrong, e.g. "QuotaExceededError", so a failure can be diagnosed from a screenshot. */
@@ -57,6 +60,10 @@ export const App = ({ repo }: { repo: Repo }) => {
           onBack={toList}
         />
       );
+    }
+
+    if (view.name === "whatsnew") {
+      return <WhatsNewScreen entries={changelog} currentVersion={APP_VERSION} onBack={toList} />;
     }
 
     if (view.name === "currency") {
@@ -106,6 +113,12 @@ export const App = ({ repo }: { repo: Repo }) => {
         onBackup={() => go({ name: "backup" })}
         backupNudge={needsBackup(collection.pins, collection.lastExportedAt) ? "You've changed things since your last backup." : null}
         onCurrency={() => go({ name: "currency" })}
+        onWhatsNew={() => {
+          void collection.markVersionSeen().catch(() => undefined);
+          go({ name: "whatsnew" });
+        }}
+        version={APP_VERSION}
+        updateNote={collection.lastSeenVersion === APP_VERSION ? null : `Updated to version ${APP_VERSION}. See what's new`}
       />
     );
   };

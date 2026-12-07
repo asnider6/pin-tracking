@@ -17,7 +17,7 @@ const setup = (fetchRateFn: () => Promise<Rate | null> = async () => null) => {
 const field = () => screen.getByLabelText("Canadian dollars per US dollar") as HTMLInputElement;
 const retype = async (text: string) => {
   await userEvent.clear(field());
-  await userEvent.type(field(), text);
+  if (text !== "") await userEvent.type(field(), text);
 };
 
 describe("CurrencyScreen", () => {

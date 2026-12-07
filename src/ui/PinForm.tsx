@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { facetValues } from "../domain/collection";
 import { duplicatePin, hasDetails, newPin, type Condition, type Currency, type EditionType, type Pin } from "../domain/pin";
 import { downscalePhoto } from "../storage/photo";
+import { lookupUrl, seriesDefaults } from "../domain/sets";
 import { addCharacters, fromDraft, toDraft, type Draft, type FieldErrors } from "./draft";
 import { EDITION_LABELS } from "./FilterPanel";
 import { Thumb } from "./Thumb";
@@ -82,6 +83,25 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
     }
   };
 
+  const filling = seriesDefaults(
+    pins.filter((pin) => pin.id !== base.id),
+    draft.series,
+  );
+  const canFill =
+    filling !== null &&
+    ((draft.setSize.trim() === "" && filling.setSize !== null) ||
+      (draft.manufacturer.trim() === "" && filling.manufacturer !== "") ||
+      (draft.releaseYear.trim() === "" && filling.releaseYear !== null));
+  const fillFromSet = () =>
+    filling === null
+      ? undefined
+      : setDraft((d) => ({
+          ...d,
+          setSize: d.setSize.trim() === "" && filling.setSize !== null ? String(filling.setSize) : d.setSize,
+          manufacturer: d.manufacturer.trim() === "" ? filling.manufacturer : d.manufacturer,
+          releaseYear: d.releaseYear.trim() === "" && filling.releaseYear !== null ? String(filling.releaseYear) : d.releaseYear,
+        }));
+
   const addPending = () => setDraft((d) => ({ ...d, characters: addCharacters(d.characters, d.pendingCharacter), pendingCharacter: "" }));
 
   return (
@@ -119,6 +139,12 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
       <Field id="name" label="Name" hint="Any name you will recognize, like the character and the design." error={errors.name}>
         <input id="name" placeholder="e.g. Stitch with ice cream" value={draft.name} onChange={(e) => set("name", e.target.value)} />
       </Field>
+
+      {draft.name.trim() !== "" && (
+        <a className="lookup" href={lookupUrl(draft.name)} target="_blank" rel="noopener noreferrer">
+          Look up online
+        </a>
+      )}
 
       <small className="hint">Own means it's in your collection. Want means it's on your wishlist.</small>
       <div className="segmented" role="group" aria-label="Ownership">
@@ -220,6 +246,11 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
             <input id="series" list="series-options" value={draft.series} onChange={(e) => set("series", e.target.value)} />
           </Field>
           <Suggestions id="series-options" values={facetValues(pins, "series")} />
+          {canFill && (
+            <button type="button" className="fill-set" onClick={fillFromSet}>
+              Fill in from your other {draft.series.trim()} pins
+            </button>
+          )}
           <Field
             id="set-size"
             label="Set size"

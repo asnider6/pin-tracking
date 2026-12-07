@@ -104,6 +104,21 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Collection" }).getAttribute("aria-current")).toBe("page");
   });
 
+  it("shows set progress on the Sets tab and keeps it current as pins change", async () => {
+    const repo = await freshRepo();
+    await repo.putPins([newPin({ name: "Ghost host", series: "Haunted Mansion", setSize: 3 })]);
+    render(<App repo={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Sets" }));
+    expect(await screen.findByText("1 of 3 owned")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Collection" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Add pin" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Leota");
+    await userEvent.type(screen.getByLabelText("Series"), "haunted mansion");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sets" }));
+    expect(screen.getByText("2 of 3 owned")).toBeTruthy();
+  });
+
   it("shows the tab bar on the lists but not on the form", async () => {
     const repo = await freshRepo();
     render(<App repo={repo} />);

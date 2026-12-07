@@ -12,6 +12,10 @@ describe("TabBar", () => {
     expect(screen.getByRole("button", { name: "Collection" }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByRole("button", { name: "Wishlist" }).getAttribute("aria-current")).toBe("page");
   });
+  it("includes the Sets tab", () => {
+    render(<TabBar active="sets" onChange={() => {}} />);
+    expect(screen.getByRole("button", { name: "Sets" }).getAttribute("aria-current")).toBe("page");
+  });
   it("tells the app which tab was tapped", async () => {
     const onChange = vi.fn();
     render(<TabBar active="collection" onChange={onChange} />);

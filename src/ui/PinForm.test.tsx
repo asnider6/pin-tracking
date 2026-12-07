@@ -247,6 +247,57 @@ describe("PinForm", () => {
     expect(saved(onSave).setSize).toBe(5);
   });
 
+  describe("sets and lookup", () => {
+    const others = [
+      newPin({ name: "Ghost host", series: "Haunted Mansion", setSize: 5, manufacturer: "PALM", releaseYear: 2024 }),
+      newPin({ name: "Leota", series: "Haunted Mansion", manufacturer: "PALM", releaseYear: 2024 }),
+    ];
+    const fillButton = () => screen.queryByRole("button", { name: /Fill in from your other .* pins/ });
+
+    it("offers to fill in a set's details from her other pins in that series", async () => {
+      const { onSave } = setup(null, { pins: others });
+      await userEvent.type(screen.getByLabelText("Name"), "Hitchhiker");
+      await userEvent.type(screen.getByLabelText("Series"), "haunted mansion");
+      await userEvent.click(screen.getByRole("button", { name: "Fill in from your other haunted mansion pins" }));
+      expect((screen.getByLabelText("Set size") as HTMLInputElement).value).toBe("5");
+      expect((screen.getByLabelText("Maker") as HTMLInputElement).value).toBe("PALM");
+      expect((screen.getByLabelText("Release year") as HTMLInputElement).value).toBe("2024");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(saved(onSave)).toMatchObject({ setSize: 5, manufacturer: "PALM", releaseYear: 2024 });
+    });
+
+    it("only fills blanks and never overwrites what she typed", async () => {
+      setup(null, { pins: others });
+      await userEvent.type(screen.getByLabelText("Maker"), "LoungeFly");
+      await userEvent.type(screen.getByLabelText("Series"), "Haunted Mansion");
+      await userEvent.click(fillButton()!);
+      expect((screen.getByLabelText("Maker") as HTMLInputElement).value).toBe("LoungeFly");
+      expect((screen.getByLabelText("Set size") as HTMLInputElement).value).toBe("5");
+    });
+
+    it("does not offer when the series is new or everything is already filled in", async () => {
+      setup(null, { pins: others });
+      await userEvent.type(screen.getByLabelText("Series"), "Brand new set");
+      expect(fillButton()).toBeNull();
+      await userEvent.clear(screen.getByLabelText("Series"));
+      await userEvent.type(screen.getByLabelText("Set size"), "5");
+      await userEvent.type(screen.getByLabelText("Maker"), "PALM");
+      await userEvent.type(screen.getByLabelText("Release year"), "2024");
+      await userEvent.type(screen.getByLabelText("Series"), "Haunted Mansion");
+      expect(fillButton()).toBeNull();
+    });
+
+    it("shows a Look up online link once there is a name, opening a web search in a new tab", async () => {
+      setup();
+      expect(screen.queryByRole("link", { name: "Look up online" })).toBeNull();
+      await userEvent.type(screen.getByLabelText("Name"), "Stitch & Co");
+      const link = screen.getByRole("link", { name: "Look up online" }) as HTMLAnchorElement;
+      expect(link.target).toBe("_blank");
+      expect(link.rel).toContain("noopener");
+      expect(new URL(link.href).searchParams.get("q")).toBe("Stitch & Co disney pin");
+    });
+  });
+
   describe("More details", () => {
     const isOpen = () => (document.querySelector("details.more") as HTMLDetailsElement).open;
     it("is closed for a new pin and for a pin with no details", () => {

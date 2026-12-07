@@ -5,6 +5,7 @@ import type { Repo } from "./storage/repo";
 import { CollectionScreen } from "./ui/CollectionScreen";
 import { backupNudge } from "./domain/backup";
 import { BackupScreen } from "./ui/BackupScreen";
+import { SetsScreen } from "./ui/SetsScreen";
 import { CurrencyScreen } from "./ui/CurrencyScreen";
 import { ErrorNotice } from "./ui/ErrorNotice";
 import { PinForm } from "./ui/PinForm";
@@ -111,6 +112,18 @@ export const App = ({ repo }: { repo: Repo }) => {
           onDuplicate={stored ? (copy) => go({ name: "form", pin: copy, stored: false }) : undefined}
           onCancel={toList}
         />
+      );
+    }
+
+    if (tab === "sets") {
+      return (
+        <>
+          <SetsScreen
+            pins={collection.pins}
+            onOpen={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
+          />
+          <TabBar active={tab} onChange={setTab} />
+        </>
       );
     }
 

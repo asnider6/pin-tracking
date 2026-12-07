@@ -1,8 +1,9 @@
-export type Tab = "collection" | "wishlist";
+export type Tab = "collection" | "wishlist" | "sets";
 
 const TABS: readonly { readonly tab: Tab; readonly label: string }[] = [
   { tab: "collection", label: "Collection" },
   { tab: "wishlist", label: "Wishlist" },
+  { tab: "sets", label: "Sets" },
 ];
 
 /** The bar along the bottom of the list screens. */

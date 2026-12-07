@@ -1,5 +1,9 @@
 {
   "name": "pin-ledger",
+  // The app's own address. Cloudflare creates the DNS record and certificate for this hostname on deploy.
+  "routes": [{ "pattern": "pins.urheim.com", "custom_domain": true }],
+  // Keep the old pin-ledger.<subdomain>.workers.dev address working too. Remove this once nothing uses it.
+  "workers_dev": true,
   // Set this to today's date
   "compatibility_date": "2026-12-06",
   "assets": {

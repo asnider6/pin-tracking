@@ -2,11 +2,13 @@ import { useState } from "react";
 import type { Pin } from "./domain/pin";
 import type { Repo } from "./storage/repo";
 import { CollectionScreen } from "./ui/CollectionScreen";
+import { CurrencyScreen } from "./ui/CurrencyScreen";
 import { PinForm } from "./ui/PinForm";
 import { useCollection } from "./ui/useCollection";
 
 /** `stored` tells the form whether the pin already exists (edit) or is new, e.g. a fresh duplicate. */
-type View = { readonly name: "list" } | { readonly name: "form"; readonly pin: Pin | null; readonly stored: boolean };
+type View =
+  { readonly name: "list" } | { readonly name: "currency" } | { readonly name: "form"; readonly pin: Pin | null; readonly stored: boolean };
 
 export const App = ({ repo }: { repo: Repo }) => {
   const collection = useCollection(repo);
@@ -14,6 +16,10 @@ export const App = ({ repo }: { repo: Repo }) => {
   const toList = () => setView({ name: "list" });
 
   if (!collection.loaded) return null;
+
+  if (view.name === "currency") {
+    return <CurrencyScreen rate={collection.display.rate} onSaveRate={collection.setRate} onBack={toList} />;
+  }
 
   if (view.name === "form") {
     const { pin, stored } = view;
@@ -40,7 +46,7 @@ export const App = ({ repo }: { repo: Repo }) => {
       onOpen={(id) => setView({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
       onAdd={() => setView({ name: "form", pin: null, stored: false })}
       onBackup={() => {}}
-      onCurrency={() => {}}
+      onCurrency={() => setView({ name: "currency" })}
     />
   );
 };

@@ -53,4 +53,16 @@ describe("useCollection", () => {
     expect(result.current.lastEntryCurrency).toBe("CAD");
     expect(await repo.getMeta("lastEntryCurrency")).toBe("CAD");
   });
+
+  it("saves a new exchange rate and rejects invalid ones", async () => {
+    const repo = await fresh();
+    const { result } = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await act(() => result.current.setRate({ cadPerUsd: 1.5, asOf: "2026-12-01" }));
+    expect(result.current.display.rate).toEqual({ cadPerUsd: 1.5, asOf: "2026-12-01" });
+    await act(() => result.current.setRate({ cadPerUsd: 0, asOf: "" }));
+    await act(() => result.current.setRate({ cadPerUsd: Number.NaN, asOf: "" }));
+    expect(result.current.display.rate.cadPerUsd).toBe(1.5);
+    expect(JSON.parse((await repo.getMeta("rate")) ?? "null")).toEqual({ cadPerUsd: 1.5, asOf: "2026-12-01" });
+  });
 });

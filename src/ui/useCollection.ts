@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DisplayContext } from "../domain/collection";
-import { defaultRate, parseStoredRate, type Rate } from "../domain/currency";
+import { defaultRate, isValidRate, parseStoredRate, type Rate } from "../domain/currency";
 import type { Currency, Pin } from "../domain/pin";
 import type { Repo } from "../storage/repo";
 
@@ -17,6 +17,7 @@ export type Collection = {
   readonly pins: readonly Pin[];
   readonly display: DisplayContext;
   readonly lastEntryCurrency: Currency;
+  readonly setRate: (rate: Rate) => Promise<void>;
   readonly setLastEntryCurrency: (currency: Currency) => Promise<void>;
   readonly setDisplayCurrency: (currency: Currency) => Promise<void>;
   readonly save: (pin: Pin) => Promise<void>;
@@ -59,6 +60,14 @@ export const useCollection = (repo: Repo): Collection => {
     },
     [repo],
   );
+  const setRate = useCallback(
+    async (rate: Rate) => {
+      if (!isValidRate(rate.cadPerUsd)) return;
+      setState((s) => ({ ...s, rate }));
+      await repo.setMeta("rate", JSON.stringify(rate));
+    },
+    [repo],
+  );
   const save = useCallback(
     async (pin: Pin) => {
       await repo.putPins([pin]);
@@ -88,6 +97,7 @@ export const useCollection = (repo: Repo): Collection => {
     display,
     lastEntryCurrency: state.lastEntryCurrency,
     setLastEntryCurrency,
+    setRate,
     setDisplayCurrency,
     save,
     remove,

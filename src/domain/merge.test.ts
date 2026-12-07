@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { mergeImport } from "./merge";
+import { newPin, type Pin } from "./pin";
+
+const at = (iso: string, partial: Partial<Pin> = {}): Pin => newPin({ ...partial, updatedAt: iso, dateAdded: iso });
+const t1 = "2026-01-01T00:00:00.000Z";
+const t2 = "2026-02-01T00:00:00.000Z";
+const t3 = "2026-03-01T00:00:00.000Z";
+
+describe("mergeImport", () => {
+  it("adds unknown ids, updates newer rows, leaves the rest, and summarizes", () => {
+    const stale = at(t1, { name: "Stale" });
+    const same = at(t2, { name: "Same" });
+    const existing = [stale, same];
+    const incoming = [{ ...stale, name: "Fresh", updatedAt: t3 }, same, at(t1, { name: "New" })];
+    const { pins, summary } = mergeImport(existing, incoming);
+    expect(summary).toEqual({ added: 1, updated: 1, unchanged: 1 });
+    expect(pins.map((p) => p.name).toSorted()).toEqual(["Fresh", "New", "Same"]);
+  });
+
+  it("is idempotent: importing the same list twice changes nothing the second time", () => {
+    const incoming = [at(t1, { name: "A" }), at(t2, { name: "B" })];
+    const first = mergeImport([], incoming);
+    const second = mergeImport(first.pins, incoming);
+    expect(first.summary).toEqual({ added: 2, updated: 0, unchanged: 0 });
+    expect(second.summary).toEqual({ added: 0, updated: 0, unchanged: 2 });
+    expect(second.pins).toEqual(first.pins);
+  });
+
+  it("does not let an older import overwrite newer edits", () => {
+    const current = at(t3, { name: "Edited" });
+    const { pins, summary } = mergeImport([current], [{ ...current, name: "Old", updatedAt: t1 }]);
+    expect(summary.unchanged).toBe(1);
+    expect(pins[0]?.name).toBe("Edited");
+  });
+
+  it("keeps the existing photo when the update has none", () => {
+    const photo = new Blob(["x"]);
+    const current = at(t1, { name: "A", photo });
+    const { pins } = mergeImport([current], [{ ...current, name: "B", photo: null, updatedAt: t2 }]);
+    expect(pins[0]).toMatchObject({ name: "B" });
+    expect(pins[0]?.photo).toBe(photo);
+  });
+
+  it("never deletes pins missing from the import", () => {
+    const keep = at(t1, { name: "Keep" });
+    expect(mergeImport([keep], []).pins).toEqual([keep]);
+  });
+
+  it("collapses duplicate ids inside the import, newest wins, counted once", () => {
+    const a = at(t1, { name: "Old" });
+    const { pins, summary } = mergeImport([], [a, { ...a, name: "Newest", updatedAt: t3 }, { ...a, name: "Mid", updatedAt: t2 }]);
+    expect(summary).toEqual({ added: 1, updated: 0, unchanged: 0 });
+    expect(pins.map((p) => p.name)).toEqual(["Newest"]);
+  });
+});

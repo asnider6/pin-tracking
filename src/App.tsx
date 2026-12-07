@@ -24,6 +24,12 @@ type View =
 const errorName = (error: unknown): string =>
   typeof error === "object" && error !== null && "name" in error && typeof error.name === "string" ? error.name : "unknown error";
 
+/** The short celebration after saving, only for a brand-new pin. */
+const addedMessage = (pin: Pin, stored: boolean): string | null => {
+  if (stored) return null;
+  return pin.isOwned ? "Added to your collection" : "Added to your wishlist";
+};
+
 export const App = ({ repo }: { repo: Repo }) => {
   const collection = useCollection(repo);
   const [view, setView] = useState<View>({ name: "list" });
@@ -94,7 +100,7 @@ export const App = ({ repo }: { repo: Repo }) => {
               if (!ok) return;
               toList();
               setTab(saved.isOwned ? "collection" : "wishlist");
-              setJustAdded(stored ? null : saved.isOwned ? "Added to your collection" : "Added to your wishlist");
+              setJustAdded(addedMessage(saved, stored));
             })
           }
           onDelete={

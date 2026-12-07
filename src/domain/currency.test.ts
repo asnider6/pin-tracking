@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convert, defaultRate, fetchRate, isValidRate, type Rate } from "./currency";
+import { convert, defaultRate, fetchRate, isValidRate, parseStoredRate, type Rate } from "./currency";
 
 const rate: Rate = { cadPerUsd: 1.37, asOf: "" };
 
@@ -44,5 +44,15 @@ describe("fetchRate", () => {
     expect(await fetchRate(respond({}, false))).toBeNull();
     expect(await fetchRate(respond({ date: "2026-12-05", rates: { CAD: 0 } }))).toBeNull();
     expect(await fetchRate(respond({ rates: {} }))).toBeNull();
+  });
+});
+
+describe("parseStoredRate", () => {
+  it("reads a stored rate and falls back to the default for anything invalid", () => {
+    expect(parseStoredRate(JSON.stringify({ cadPerUsd: 1.4, asOf: "2026-12-05" }))).toEqual({ cadPerUsd: 1.4, asOf: "2026-12-05" });
+    expect(parseStoredRate(null)).toEqual(defaultRate);
+    expect(parseStoredRate("not json")).toEqual(defaultRate);
+    expect(parseStoredRate(JSON.stringify({ cadPerUsd: 0, asOf: "" }))).toEqual(defaultRate);
+    expect(parseStoredRate(JSON.stringify({ cadPerUsd: "1.4" }))).toEqual(defaultRate);
   });
 });

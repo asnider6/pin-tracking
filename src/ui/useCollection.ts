@@ -1,0 +1,64 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { DisplayContext } from "../domain/collection";
+import { defaultRate, parseStoredRate, type Rate } from "../domain/currency";
+import type { Currency, Pin } from "../domain/pin";
+import type { Repo } from "../storage/repo";
+
+type State = { readonly loaded: boolean; readonly pins: readonly Pin[]; readonly rate: Rate; readonly currency: Currency };
+
+export type Collection = {
+  readonly loaded: boolean;
+  readonly pins: readonly Pin[];
+  readonly display: DisplayContext;
+  readonly setDisplayCurrency: (currency: Currency) => Promise<void>;
+  readonly save: (pin: Pin) => Promise<void>;
+  readonly remove: (id: string) => Promise<void>;
+  readonly replaceAll: (pins: readonly Pin[]) => Promise<void>;
+};
+
+const initial: State = { loaded: false, pins: [], rate: defaultRate, currency: "CAD" };
+
+const upsert = (pins: readonly Pin[], pin: Pin): readonly Pin[] =>
+  pins.some((p) => p.id === pin.id) ? pins.map((p) => (p.id === pin.id ? pin : p)) : [...pins, pin];
+
+export const useCollection = (repo: Repo): Collection => {
+  const [state, setState] = useState<State>(initial);
+
+  useEffect(() => {
+    void Promise.all([repo.listPins(), repo.getMeta("rate"), repo.getMeta("displayCurrency")]).then(([pins, rate, currency]) =>
+      setState({ loaded: true, pins, rate: parseStoredRate(rate), currency: currency === "USD" ? "USD" : "CAD" }),
+    );
+  }, [repo]);
+
+  const setDisplayCurrency = useCallback(
+    async (currency: Currency) => {
+      setState((s) => ({ ...s, currency }));
+      await repo.setMeta("displayCurrency", currency);
+    },
+    [repo],
+  );
+  const save = useCallback(
+    async (pin: Pin) => {
+      await repo.putPins([pin]);
+      setState((s) => ({ ...s, pins: upsert(s.pins, pin) }));
+    },
+    [repo],
+  );
+  const remove = useCallback(
+    async (id: string) => {
+      await repo.deletePin(id);
+      setState((s) => ({ ...s, pins: s.pins.filter((p) => p.id !== id) }));
+    },
+    [repo],
+  );
+  const replaceAll = useCallback(
+    async (pins: readonly Pin[]) => {
+      await repo.putPins(pins);
+      setState((s) => ({ ...s, pins: pins.reduce(upsert, s.pins) }));
+    },
+    [repo],
+  );
+  const display = useMemo(() => ({ currency: state.currency, rate: state.rate }), [state.currency, state.rate]);
+
+  return { loaded: state.loaded, pins: state.pins, display, setDisplayCurrency, save, remove, replaceAll };
+};

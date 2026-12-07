@@ -1,0 +1,45 @@
+// @vitest-environment jsdom
+import "fake-indexeddb/auto";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { newPin } from "../domain/pin";
+import { openRepo } from "../storage/repo";
+import { useCollection } from "./useCollection";
+
+const fresh = () => openRepo(`hook-${crypto.randomUUID()}`);
+
+describe("useCollection", () => {
+  it("loads saved pins, the stored rate and the display currency", async () => {
+    const repo = await fresh();
+    await repo.putPins([newPin({ name: "Saved" })]);
+    await repo.setMeta("rate", JSON.stringify({ cadPerUsd: 1.4, asOf: "2026-12-05" }));
+    await repo.setMeta("displayCurrency", "USD");
+    const { result } = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.pins.map((p) => p.name)).toEqual(["Saved"]);
+    expect(result.current.display).toEqual({ currency: "USD", rate: { cadPerUsd: 1.4, asOf: "2026-12-05" } });
+  });
+
+  it("saves, updates and removes pins and persists them", async () => {
+    const repo = await fresh();
+    const { result } = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    const pin = newPin({ name: "First" });
+    await act(() => result.current.save(pin));
+    await act(() => result.current.save({ ...pin, name: "Renamed" }));
+    expect(result.current.pins.map((p) => p.name)).toEqual(["Renamed"]);
+    expect((await repo.listPins()).map((p) => p.name)).toEqual(["Renamed"]);
+    await act(() => result.current.remove(pin.id));
+    expect(result.current.pins).toEqual([]);
+    expect(await repo.listPins()).toEqual([]);
+  });
+
+  it("remembers the display currency", async () => {
+    const repo = await fresh();
+    const { result } = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await act(() => result.current.setDisplayCurrency("USD"));
+    expect(result.current.display.currency).toBe("USD");
+    expect(await repo.getMeta("displayCurrency")).toBe("USD");
+  });
+});

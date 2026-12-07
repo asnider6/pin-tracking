@@ -25,3 +25,15 @@ export const fetchRate = async (fetcher: typeof fetch = fetch): Promise<Rate | n
     return null;
   }
 };
+
+/** Reads the rate saved in storage; anything missing or invalid becomes the default. */
+export const parseStoredRate = (text: string | null): Rate => {
+  try {
+    const value = JSON.parse(text ?? "null") as Partial<Rate> | null;
+    return value !== null && typeof value.cadPerUsd === "number" && isValidRate(value.cadPerUsd)
+      ? { cadPerUsd: value.cadPerUsd, asOf: typeof value.asOf === "string" ? value.asOf : "" }
+      : defaultRate;
+  } catch {
+    return defaultRate;
+  }
+};

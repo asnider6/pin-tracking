@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { DisplayContext } from "../domain/collection";
+import { newPin, type Currency, type Pin } from "../domain/pin";
+import { CollectionScreen } from "./CollectionScreen";
+
+afterEach(cleanup);
+
+const rate = { cadPerUsd: 1.5, asOf: "" };
+const mickey = newPin({
+  name: "Mickey 50th",
+  category: "Anniversary",
+  manufacturer: "PALM",
+  characters: ["Mickey"],
+  pricePaid: { cents: 1000, currency: "USD" },
+  estimatedValue: { cents: 4000, currency: "CAD" },
+});
+const stitch = newPin({
+  name: "Stitch Pirate",
+  isOwned: false,
+  manufacturer: "LoungeFly",
+  characters: ["Stitch"],
+  forTrade: true,
+  pricePaid: { cents: 2000, currency: "CAD" },
+});
+const pins: readonly Pin[] = [mickey, stitch];
+
+const Harness = ({ list = pins, onOpen = () => {} }: { list?: readonly Pin[]; onOpen?: (id: string) => void }) => {
+  const [currency, setCurrency] = useState<Currency>("CAD");
+  const display: DisplayContext = { currency, rate };
+  return (
+    <CollectionScreen
+      pins={list}
+      display={display}
+      onDisplayCurrency={setCurrency}
+      onOpen={onOpen}
+      onAdd={() => {}}
+      onBackup={() => {}}
+      onCurrency={() => {}}
+    />
+  );
+};
+
+const row = (name: string) => screen.getByText(name).closest("li") as HTMLElement;
+
+describe("CollectionScreen", () => {
+  it("shows each pin with its category, ownership and amounts in the display currency", () => {
+    render(<Harness />);
+    expect(within(row("Mickey 50th")).getByText("Anniversary")).toBeTruthy();
+    expect(within(row("Mickey 50th")).getByText(/Own/)).toBeTruthy();
+    expect(within(row("Mickey 50th")).getByText(/\$15\.00/)).toBeTruthy();
+    expect(within(row("Mickey 50th")).getByText(/\$40\.00/)).toBeTruthy();
+    expect(within(row("Stitch Pirate")).getByText(/Want/)).toBeTruthy();
+  });
+
+  it("notes the original amount only when it was entered in the other currency", () => {
+    render(<Harness />);
+    expect(within(row("Mickey 50th")).getByText(/US\$10\.00/)).toBeTruthy();
+    expect(within(row("Stitch Pirate")).queryByText(/US\$/)).toBeNull();
+  });
+
+  it("switches rows and totals to USD", async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole("button", { name: "USD" }));
+    expect(within(row("Mickey 50th")).getByText(/US\$10\.00/)).toBeTruthy();
+    expect(within(row("Mickey 50th")).getByText(/US\$26\.67/)).toBeTruthy();
+    expect(screen.getByTestId("totals").textContent).toContain("US$");
+  });
+
+  it("filters by Own / Want", async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole("button", { name: "Want" }));
+    expect(screen.queryByText("Mickey 50th")).toBeNull();
+    expect(screen.getByText("Stitch Pirate")).toBeTruthy();
+  });
+
+  it("narrows rows as you search", async () => {
+    render(<Harness />);
+    await userEvent.type(screen.getByRole("searchbox"), "stitch");
+    expect(screen.queryByText("Mickey 50th")).toBeNull();
+    expect(screen.getByText("Stitch Pirate")).toBeTruthy();
+  });
+
+  it("filters by manufacturer and for-trade in the filter panel", async () => {
+    render(<Harness />);
+    await userEvent.selectOptions(screen.getByLabelText("Maker"), "PALM");
+    expect(screen.queryByText("Stitch Pirate")).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("Maker"), "");
+    await userEvent.click(screen.getByLabelText("For trade"));
+    expect(screen.queryByText("Mickey 50th")).toBeNull();
+    expect(screen.getByText("Stitch Pirate")).toBeTruthy();
+  });
+
+  it("totals only the visible pins", async () => {
+    render(<Harness />);
+    expect(screen.getByTestId("totals").textContent).toContain("$35.00");
+    await userEvent.click(screen.getByRole("button", { name: "Want" }));
+    expect(screen.getByTestId("totals").textContent).toContain("$20.00");
+  });
+
+  it("opens a pin when its row is tapped", async () => {
+    const onOpen = vi.fn();
+    render(<Harness onOpen={onOpen} />);
+    await userEvent.click(screen.getByText("Mickey 50th"));
+    expect(onOpen).toHaveBeenCalledWith(mickey.id);
+  });
+
+  it("invites her to add the first pin when the collection is empty", () => {
+    render(<Harness list={[]} />);
+    expect(screen.getByText(/Add your first pin/)).toBeTruthy();
+  });
+});

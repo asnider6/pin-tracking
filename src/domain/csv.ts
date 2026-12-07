@@ -173,6 +173,9 @@ const toRow = (cell: (column: string) => string, rowNumber: number): RowResult =
 export const fromCSV = (text: string): { readonly rows: readonly CsvRow[]; readonly errors: readonly string[] } => {
   const [header = [], ...body] = parseCells(text);
   const columnIndex = new Map(header.map((name, index) => [name.trim().toLowerCase(), index] as const));
+  if (header.length > 0 && !columnIndex.has("name")) {
+    return { rows: [], errors: ["This file has no name column, so it doesn't look like a Pin Ledger backup."] };
+  }
   const results = body.map((cells, index) => toRow((column) => cells[columnIndex.get(column) ?? -1] ?? "", index + 2));
   return {
     rows: results.flatMap((result) => (result.ok ? [result.row] : [])),

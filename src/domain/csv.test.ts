@@ -109,4 +109,10 @@ describe("toCSV / fromCSV", () => {
     expect(rows.map((r) => r.releaseYear)).toEqual([2019]);
     expect(errors[0]).toContain("row 2");
   });
+
+  it("says so when a file has no name column instead of importing nothing silently", () => {
+    const { rows, errors } = fromCSV("foo,bar\n1,2\n");
+    expect(rows).toEqual([]);
+    expect(errors).toEqual(["This file has no name column, so it doesn't look like a Pin Ledger backup."]);
+  });
 });

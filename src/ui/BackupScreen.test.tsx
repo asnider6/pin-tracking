@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { strToU8, unzipSync } from "fflate";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildBundle } from "../domain/bundle";
+import { newPin, type Pin } from "../domain/pin";
+import { BackupScreen } from "./BackupScreen";
+
+afterEach(cleanup);
+
+const mine = newPin({ name: "Mine" });
+const theirs = newPin({ name: "Theirs" });
+
+const setup = (pins: readonly Pin[] = [mine], lastExportedAt: string | null = null) => {
+  const saveFile = vi.fn<(blob: Blob, filename: string) => void>();
+  const onExported = vi.fn<(at: string) => Promise<void>>(async () => {});
+  const onImport = vi.fn<(merged: readonly Pin[]) => Promise<void>>(async () => {});
+  render(
+    <BackupScreen
+      pins={pins}
+      lastExportedAt={lastExportedAt}
+      onImport={onImport}
+      onExported={onExported}
+      onBack={() => {}}
+      saveFile={saveFile}
+    />,
+  );
+  return { saveFile, onExported, onImport };
+};
+const chooseFile = (file: File) => userEvent.upload(screen.getByLabelText("Choose a backup file"), file);
+
+describe("BackupScreen", () => {
+  it("exports a dated zip and records the export", async () => {
+    const { saveFile, onExported } = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Export backup" }));
+    await vi.waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
+    const [blob, filename] = saveFile.mock.calls[0]!;
+    expect(filename).toMatch(/^pin-ledger-\d{4}-\d{2}-\d{2}\.zip$/);
+    expect(Object.keys(unzipSync(new Uint8Array(await blob.arrayBuffer())))).toContain("pins.csv");
+    expect(onExported).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows when the last export was, or that there hasn't been one", () => {
+    setup([mine], null);
+    expect(screen.getByText(/haven't backed up yet/i)).toBeTruthy();
+    cleanup();
+    setup([mine], "2026-12-01T10:00:00.000Z");
+    expect(screen.getByText(/Last backup/)).toBeTruthy();
+  });
+
+  it("previews an import and only applies it after she taps Apply", async () => {
+    const bytes = await buildBundle([theirs]);
+    const { onImport } = setup();
+    await chooseFile(new File([new Uint8Array(bytes)], "backup.zip", { type: "application/zip" }));
+    expect(await screen.findByText("1 added, 0 updated, 0 unchanged")).toBeTruthy();
+    expect(onImport).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Apply import" }));
+    expect(onImport).toHaveBeenCalledTimes(1);
+    expect(onImport.mock.calls[0]![0].map((p) => p.name).toSorted()).toEqual(["Mine", "Theirs"]);
+  });
+
+  it("shows row problems from the file alongside the preview", async () => {
+    setup();
+    await chooseFile(new File([strToU8("name,price_paid\nGood,5\nBad,abc\n")], "pins.csv", { type: "text/csv" }));
+    expect(await screen.findByText("1 added, 0 updated, 0 unchanged")).toBeTruthy();
+    expect(screen.getByText(/Skipped row 3/)).toBeTruthy();
+  });
+
+  it("explains a file that isn't a backup and offers no Apply", async () => {
+    const { onImport } = setup();
+    await chooseFile(new File([strToU8("hello there, this is not a pin file")], "notes.csv", { type: "text/csv" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Apply import" })).toBeNull();
+    expect(onImport).not.toHaveBeenCalled();
+  });
+});

@@ -112,4 +112,20 @@ describe("CollectionScreen", () => {
     render(<Harness list={[]} />);
     expect(screen.getByText(/Add your first pin/)).toBeTruthy();
   });
+
+  it("shows the backup reminder when given one", () => {
+    render(
+      <CollectionScreen
+        pins={pins}
+        display={{ currency: "CAD", rate }}
+        onDisplayCurrency={() => {}}
+        onOpen={() => {}}
+        onAdd={() => {}}
+        onBackup={() => {}}
+        onCurrency={() => {}}
+        backupNudge="You've changed things since your last backup."
+      />,
+    );
+    expect(screen.getByText("You've changed things since your last backup.")).toBeTruthy();
+  });
 });

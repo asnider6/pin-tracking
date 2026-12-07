@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { APP_VERSION, changelog } from "./changelog";
-import type { Pin } from "./domain/pin";
+import { newPin, type Pin } from "./domain/pin";
 import type { Repo } from "./storage/repo";
 import { CollectionScreen } from "./ui/CollectionScreen";
 import { backupNudge } from "./domain/backup";
@@ -28,11 +28,11 @@ export const App = ({ repo }: { repo: Repo }) => {
   const collection = useCollection(repo);
   const [view, setView] = useState<View>({ name: "list" });
   const [problem, setProblem] = useState<string | null>(null);
-  const [justAdded, setJustAdded] = useState(false);
+  const [justAdded, setJustAdded] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("collection");
   const go = (next: View) => {
     setProblem(null);
-    setJustAdded(false);
+    setJustAdded(null);
     setView(next);
   };
   const toList = () => go({ name: "list" });
@@ -93,7 +93,8 @@ export const App = ({ repo }: { repo: Repo }) => {
             void attempt(() => collection.save(saved), "Couldn't save that pin. What you typed is still here, so try again.").then((ok) => {
               if (!ok) return;
               toList();
-              setJustAdded(!stored);
+              setTab(saved.isOwned ? "collection" : "wishlist");
+              setJustAdded(stored ? null : saved.isOwned ? "Added to your collection" : "Added to your wishlist");
             })
           }
           onDelete={
@@ -117,7 +118,7 @@ export const App = ({ repo }: { repo: Repo }) => {
             void attempt(() => collection.setDisplayCurrency(currency), "Couldn't change the currency. Try again.")
           }
           onOpen={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
-          onAdd={() => go({ name: "form", pin: null, stored: false })}
+          onAdd={() => go({ name: "form", pin: tab === "wishlist" ? newPin({ isOwned: false }) : null, stored: false })}
           onBackup={() => go({ name: "backup" })}
           backupNudge={backupNudge(collection.pins, collection.lastExportedAt, new Date())}
           onCurrency={() => go({ name: "currency" })}
@@ -125,7 +126,7 @@ export const App = ({ repo }: { repo: Repo }) => {
             void collection.markVersionSeen().catch(() => undefined);
             go({ name: "whatsnew" });
           }}
-          toast={justAdded ? "Added to your collection" : null}
+          toast={justAdded}
           version={APP_VERSION}
           updateNote={collection.lastSeenVersion === APP_VERSION ? null : `Updated to version ${APP_VERSION}. See what's new`}
         />

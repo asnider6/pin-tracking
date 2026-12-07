@@ -6,7 +6,7 @@ export const changelog: readonly ChangelogEntry[] = [
     version: "2.0.0",
     date: "2026-12-07",
     changes: [
-      "Tabs along the bottom: Collection and Wishlist. Your wishlist has its own page now.",
+      "Tabs along the bottom: Collection and Wishlist. Your wishlist has its own page now, and adding a pin from it starts the pin as Want.",
       "New Set size field under More details, for how many pins are in a set.",
       "More details opens by itself when a pin already has details in it.",
       "The Category field is gone. Anything you already typed there is kept safe.",

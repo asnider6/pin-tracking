@@ -79,6 +79,31 @@ describe("App", () => {
     expect(screen.getByText("Mickey")).toBeTruthy();
   });
 
+  it("starts a new pin as Want when adding from the Wishlist tab, and lands back on the Wishlist with a fitting message", async () => {
+    const repo = await freshRepo();
+    render(<App repo={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Wishlist" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Add pin" }));
+    expect(screen.getByRole("button", { name: "Want" }).getAttribute("aria-pressed")).toBe("true");
+    await userEvent.type(screen.getByLabelText("Name"), "Ariel");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Ariel")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Added to your wishlist");
+    expect(screen.getByRole("button", { name: "Wishlist" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("follows a pin to the other tab when it is changed from Want to Own", async () => {
+    const repo = await freshRepo();
+    await repo.putPins([newPin({ name: "Ariel", isOwned: false })]);
+    render(<App repo={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Wishlist" }));
+    await userEvent.click(await screen.findByText("Ariel"));
+    await userEvent.click(screen.getByRole("button", { name: "Own" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Ariel")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Collection" }).getAttribute("aria-current")).toBe("page");
+  });
+
   it("shows the tab bar on the lists but not on the form", async () => {
     const repo = await freshRepo();
     render(<App repo={repo} />);

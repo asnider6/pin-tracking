@@ -54,6 +54,12 @@ export const setProgress = (pins: readonly Pin[]): readonly SetProgress[] =>
     .map(summarize)
     .toSorted((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 
+/** The progress of the one set a series belongs to, or null when the series is blank or no pin has it. */
+export const progressFor = (pins: readonly Pin[], series: string): SetProgress | null => {
+  const key = seriesKey(series);
+  return key === "" ? null : (setProgress(pins).find((set) => seriesKey(set.name) === key) ?? null);
+};
+
 const mostCommon = <T extends string | number>(values: readonly T[], blank: T): T => {
   const counts = values
     .filter((value) => value !== blank)

@@ -827,3 +827,83 @@ button {
   font: inherit;
   text-decoration: none;
 }
+
+/* Grid view and wishlist cards */
+.thumb.large {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+}
+.pin-grid,
+.wish-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.grid-cell,
+.wish-open {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 10px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.wish-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wish-open {
+  flex: 1;
+}
+.wish-set {
+  color: var(--gold-ink, #8a6a12);
+}
+.gotit {
+  min-height: 48px;
+}
+
+/* A sheet that sits over the list, for quick questions */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(10 12 40 / 0.6);
+}
+.sheet {
+  width: min(100%, 560px);
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: 20px var(--gutter) calc(20px + env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-radius: 20px 20px 0 0;
+}
+.sheet .form-actions {
+  position: static;
+  padding: 0;
+  background: transparent;
+}
+.sheet h2 {
+  margin: 0;
+}
+@media (min-width: 700px) {
+  .pin-grid,
+  .wish-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

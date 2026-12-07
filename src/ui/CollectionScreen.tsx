@@ -1,11 +1,23 @@
 import { useMemo, useState } from "react";
-import { emptyFilter, filterPins, sortPins, totals, type DisplayContext, type Filter, type Sort, type SortKey } from "../domain/collection";
+import {
+  emptyFilter,
+  filterPins,
+  sortPins,
+  totals,
+  type CollectionView,
+  type DisplayContext,
+  type Filter,
+  type Sort,
+  type SortKey,
+} from "../domain/collection";
 import { convert } from "../domain/currency";
 import { formatMoney } from "../domain/money";
 import type { Currency, Money, Pin } from "../domain/pin";
 import { FilterPanel } from "./FilterPanel";
+import { PinGrid } from "./PinGrid";
 import { Sparkle } from "./Sparkle";
 import { Thumb } from "./Thumb";
+import { WishCards } from "./WishCards";
 
 type Props = {
   /** Which pins this screen lists: the ones she owns (Collection) or the ones she wants (Wishlist). */
@@ -19,6 +31,9 @@ type Props = {
   readonly onCurrency: () => void;
   readonly backupNudge?: string | null;
   readonly onWhatsNew: () => void;
+  readonly onGotIt: (pin: Pin) => void;
+  readonly view: CollectionView;
+  readonly onView: (view: CollectionView) => void;
   readonly version: string;
   readonly updateNote?: string | null;
   readonly toast?: string | null;
@@ -91,6 +106,9 @@ export const CollectionScreen = ({
   onCurrency,
   backupNudge = null,
   onWhatsNew,
+  onGotIt,
+  view,
+  onView,
   version,
   updateNote = null,
   toast = null,
@@ -146,6 +164,15 @@ export const CollectionScreen = ({
               </button>
             ))}
           </div>
+          {scope === "own" && (
+            <div className="segmented" role="group" aria-label="View">
+              {(["list", "grid"] as const).map((value) => (
+                <button key={value} type="button" aria-pressed={view === value} onClick={() => onView(value)}>
+                  {value === "list" ? "List" : "Grid"}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <FilterPanel pins={scoped} filter={filter} onChange={setFilter} />
         <div className="sort">
@@ -186,7 +213,9 @@ export const CollectionScreen = ({
           )}
         </div>
       )}
-      {emptyMessage === null && (
+      {emptyMessage === null && scope === "want" && <WishCards pins={visible} allPins={pins} onOpen={onOpen} onGotIt={onGotIt} />}
+      {emptyMessage === null && scope === "own" && view === "grid" && <PinGrid pins={visible} onOpen={onOpen} />}
+      {emptyMessage === null && scope === "own" && view === "list" && (
         <ul className="pin-list">
           {visible.map((pin) => (
             <PinRow key={pin.id} pin={pin} display={display} onOpen={onOpen} />

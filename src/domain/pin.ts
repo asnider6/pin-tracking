@@ -68,6 +68,13 @@ export const duplicatePin = (pin: Pin, now: Date = new Date()): Pin => ({
   forTrade: false,
 });
 
+/** She found it: owned now, with what she paid, where and when. Every other field stays as it was. */
+export const markGotIt = (
+  pin: Pin,
+  details: { readonly pricePaid: Money | null; readonly source: string; readonly dateAcquired: string },
+  now: Date = new Date(),
+): Pin => ({ ...pin, ...details, isOwned: true, updatedAt: now.toISOString() });
+
 /** True when any of the fields inside "More details" has a value, so the form can open that section by itself. */
 export const hasDetails = (pin: Pin | null): boolean =>
   pin !== null &&

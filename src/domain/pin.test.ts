@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duplicatePin, hasDetails, newPin } from "./pin";
+import { duplicatePin, hasDetails, markGotIt, newPin } from "./pin";
 
 describe("newPin", () => {
   it("fills defaults and a unique id", () => {
@@ -62,5 +62,34 @@ describe("setSize and hasDetails", () => {
     expect(hasDetails(newPin({ characters: ["Mickey"] }))).toBe(true);
     expect(hasDetails(newPin({ forTrade: true }))).toBe(true);
     expect(hasDetails(newPin({ condition: "mint" }))).toBe(true);
+  });
+});
+
+describe("markGotIt", () => {
+  const wanted = newPin(
+    {
+      name: "Ariel",
+      isOwned: false,
+      category: "Mystery",
+      setSize: 5,
+      photo: new Blob(["x"]),
+      estimatedValue: { cents: 3000, currency: "CAD" },
+    },
+    new Date("2026-01-01T00:00:00Z"),
+  );
+  const got = markGotIt(
+    wanted,
+    { pricePaid: { cents: 1800, currency: "USD" }, source: "Epcot", dateAcquired: "2026-12-07" },
+    new Date("2026-12-07T10:00:00Z"),
+  );
+
+  it("moves the pin to owned and records what she paid, where and when", () => {
+    expect(got).toMatchObject({ isOwned: true, pricePaid: { cents: 1800, currency: "USD" }, source: "Epcot", dateAcquired: "2026-12-07" });
+  });
+  it("bumps updatedAt so it counts as a change for backups", () => {
+    expect(got.updatedAt).toBe("2026-12-07T10:00:00.000Z");
+  });
+  it("changes nothing else about the pin", () => {
+    expect({ ...got, isOwned: wanted.isOwned, pricePaid: null, source: "", dateAcquired: "", updatedAt: wanted.updatedAt }).toEqual(wanted);
   });
 });

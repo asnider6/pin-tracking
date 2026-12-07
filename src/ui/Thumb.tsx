@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 /** A small round picture of a pin's photo, or an empty badge when there isn't one. */
-export const Thumb = ({ photo, owned }: { photo: Blob | null; owned: boolean }) => {
-  const className = owned ? "thumb" : "thumb is-want";
+export const Thumb = ({ photo, owned, large = false }: { photo: Blob | null; owned: boolean; large?: boolean }) => {
+  const className = ["thumb", owned ? "" : "is-want", large ? "large" : ""].filter((name) => name !== "").join(" ");
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (photo === null || typeof URL.createObjectURL !== "function") return undefined;

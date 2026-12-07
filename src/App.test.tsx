@@ -119,6 +119,67 @@ describe("App", () => {
     expect(screen.getByText("2 of 3 owned")).toBeTruthy();
   });
 
+  it("moves a wanted pin to the collection when she taps Got it!, recording what she paid", async () => {
+    const repo = await freshRepo();
+    await repo.putPins([newPin({ name: "Ariel", isOwned: false })]);
+    render(<App repo={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Wishlist" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Got it! Ariel" }));
+    await userEvent.type(screen.getByLabelText("Price paid"), "18");
+    await userEvent.type(screen.getByLabelText("Where you got it"), "Epcot");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Moved to your collection")).toBeTruthy();
+    expect(screen.queryByText("Ariel")).toBeNull();
+    const [stored] = await repo.listPins();
+    expect(stored).toMatchObject({ name: "Ariel", isOwned: true, pricePaid: { cents: 1800, currency: "CAD" }, source: "Epcot" });
+    await userEvent.click(screen.getByRole("button", { name: "Collection" }));
+    expect(screen.getByText("Ariel")).toBeTruthy();
+  });
+
+  it("leaves a wanted pin alone when she cancels Got it!", async () => {
+    const repo = await freshRepo();
+    await repo.putPins([newPin({ name: "Ariel", isOwned: false })]);
+    render(<App repo={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Wishlist" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Got it! Ariel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Ariel")).toBeTruthy();
+    expect((await repo.listPins())[0]?.isOwned).toBe(false);
+  });
+
+  it("keeps the sheet open and says so when Got it! can't be saved", async () => {
+    const repo = await freshRepo();
+    await repo.putPins([newPin({ name: "Ariel", isOwned: false })]);
+    render(
+      <App
+        repo={{
+          ...repo,
+          putPins: async () => {
+            throw new Error("quota");
+          },
+        }}
+      />,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Wishlist" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Got it! Ariel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't save/);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("remembers whether she likes the list or the grid", async () => {
+    const repo = await freshRepo();
+    await repo.putPins([newPin({ name: "Mickey" })]);
+    render(<App repo={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Grid" }));
+    expect(document.querySelector(".pin-grid")).not.toBeNull();
+    cleanup();
+    render(<App repo={repo} />);
+    await screen.findByText("Mickey");
+    expect(document.querySelector(".pin-grid")).not.toBeNull();
+  });
+
   it("shows the tab bar on the lists but not on the form", async () => {
     const repo = await freshRepo();
     render(<App repo={repo} />);

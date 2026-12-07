@@ -19,6 +19,11 @@ export const emptyFilter: Filter = {
   forTradeOnly: false,
 };
 
+export type CollectionView = "list" | "grid";
+
+/** Anything that isn't clearly the grid, including nothing saved yet, is the list. */
+export const parseView = (text: string | null): CollectionView => (text === "grid" ? "grid" : "list");
+
 export type DisplayContext = { readonly currency: Currency; readonly rate: Rate };
 export type SortKey = "dateAdded" | "dateAcquired" | "name" | "pricePaid" | "estimatedValue" | "releaseYear";
 export type Sort = { readonly key: SortKey; readonly direction: "asc" | "desc" };
@@ -80,7 +85,7 @@ export const totals = (
 
 export const facetValues = (
   pins: readonly Pin[],
-  facet: "manufacturer" | "series" | "characters",
+  facet: "manufacturer" | "series" | "characters" | "source",
   seed: readonly string[] = [],
 ): readonly string[] => {
   const used = pins.flatMap((pin) => (facet === "characters" ? pin.characters : [pin[facet]]));

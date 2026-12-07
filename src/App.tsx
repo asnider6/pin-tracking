@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { APP_VERSION, changelog } from "./changelog";
-import { newPin, type Pin } from "./domain/pin";
+import { facetValues } from "./domain/collection";
+import { markGotIt, newPin, type Pin } from "./domain/pin";
 import type { Repo } from "./storage/repo";
 import { CollectionScreen } from "./ui/CollectionScreen";
 import { backupNudge } from "./domain/backup";
@@ -8,6 +9,7 @@ import { BackupScreen } from "./ui/BackupScreen";
 import { SetsScreen } from "./ui/SetsScreen";
 import { CurrencyScreen } from "./ui/CurrencyScreen";
 import { ErrorNotice } from "./ui/ErrorNotice";
+import { GotItSheet, type GotItDetails } from "./ui/GotItSheet";
 import { PinForm } from "./ui/PinForm";
 import { TabBar, type Tab } from "./ui/TabBar";
 import { WhatsNewScreen } from "./ui/WhatsNewScreen";
@@ -25,6 +27,10 @@ type View =
 const errorName = (error: unknown): string =>
   typeof error === "object" && error !== null && "name" in error && typeof error.name === "string" ? error.name : "unknown error";
 
+/** Today as yyyy-mm-dd in her own time zone (not UTC, which can already be tomorrow in the evening). */
+const localDate = (now: Date): string =>
+  [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part, index) => String(part).padStart(index === 0 ? 4 : 2, "0")).join("-");
+
 /** The short celebration after saving, only for a brand-new pin. */
 const addedMessage = (pin: Pin, stored: boolean): string | null => {
   if (stored) return null;
@@ -37,6 +43,7 @@ export const App = ({ repo }: { repo: Repo }) => {
   const [problem, setProblem] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("collection");
+  const [gotIt, setGotIt] = useState<Pin | null>(null);
   const go = (next: View) => {
     setProblem(null);
     setJustAdded(null);
@@ -54,6 +61,14 @@ export const App = ({ repo }: { repo: Repo }) => {
       return false;
     }
   };
+
+  const saveGotIt = (pin: Pin, details: GotItDetails) =>
+    void attempt(() => collection.save(markGotIt(pin, details)), "Couldn't save that pin. Try again.").then((ok) => {
+      if (!ok) return;
+      if (details.pricePaid !== null) void collection.setLastEntryCurrency(details.pricePaid.currency);
+      setGotIt(null);
+      setJustAdded("Moved to your collection");
+    });
 
   if (collection.loadError) {
     return <ErrorNotice message="Couldn't open your pins. They're still on this device." onRetry={() => window.location.reload()} />;
@@ -141,6 +156,13 @@ export const App = ({ repo }: { repo: Repo }) => {
           onBackup={() => go({ name: "backup" })}
           backupNudge={backupNudge(collection.pins, collection.lastExportedAt, new Date())}
           onCurrency={() => go({ name: "currency" })}
+          onGotIt={(pin) => {
+            setProblem(null);
+            setJustAdded(null);
+            setGotIt(pin);
+          }}
+          view={collection.view}
+          onView={(view) => void attempt(() => collection.setView(view), "Couldn't change the view. Try again.")}
           onWhatsNew={() => {
             void collection.markVersionSeen().catch(() => undefined);
             go({ name: "whatsnew" });
@@ -150,6 +172,16 @@ export const App = ({ repo }: { repo: Repo }) => {
           updateNote={collection.lastSeenVersion === APP_VERSION ? null : `Updated to version ${APP_VERSION}. See what's new`}
         />
         <TabBar active={tab} onChange={setTab} />
+        {gotIt !== null && (
+          <GotItSheet
+            pin={gotIt}
+            defaultCurrency={collection.lastEntryCurrency}
+            sources={facetValues(collection.pins, "source")}
+            today={localDate(new Date())}
+            onSave={(details) => saveGotIt(gotIt, details)}
+            onCancel={() => setGotIt(null)}
+          />
+        )}
       </>
     );
   };

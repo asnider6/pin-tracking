@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyFilter, facetValues, filterPins, sortPins, totals, type DisplayContext } from "./collection";
+import { emptyFilter, facetValues, filterPins, parseView, sortPins, totals, type DisplayContext } from "./collection";
 import { newPin, type Pin } from "./pin";
 
 const cad = (cents: number) => ({ cents, currency: "CAD" as const });
@@ -83,5 +83,20 @@ describe("facetValues", () => {
   });
   it("flattens characters", () => {
     expect(facetValues(pins, "characters")).toEqual(["Mickey", "Minnie", "Stitch"]);
+  });
+});
+
+describe("parseView", () => {
+  it("reads grid, and treats anything else, including nothing, as the list", () => {
+    expect(parseView("grid")).toBe("grid");
+    expect(parseView("list")).toBe("list");
+    expect(parseView("sideways")).toBe("list");
+    expect(parseView(null)).toBe("list");
+  });
+});
+
+describe("facetValues for where pins came from", () => {
+  it("lists each source once, ignoring case and blanks", () => {
+    expect(facetValues([...pins, newPin({ source: "trade at epcot" })], "source")).toEqual(["Trade at Epcot"]);
   });
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { APP_VERSION } from "../changelog";
-import type { DisplayContext } from "../domain/collection";
+import { parseView, type CollectionView, type DisplayContext } from "../domain/collection";
 import { defaultRate, isValidRate, parseStoredRate, type Rate } from "../domain/currency";
 import type { Currency, Pin } from "../domain/pin";
 import type { Repo } from "../storage/repo";
@@ -13,6 +13,7 @@ type State = {
   readonly lastEntryCurrency: Currency;
   readonly lastExportedAt: string | null;
   readonly lastSeenVersion: string;
+  readonly view: CollectionView;
 };
 
 export type Collection = {
@@ -23,6 +24,8 @@ export type Collection = {
   readonly lastEntryCurrency: Currency;
   readonly lastExportedAt: string | null;
   readonly lastSeenVersion: string;
+  readonly view: CollectionView;
+  readonly setView: (view: CollectionView) => Promise<void>;
   readonly markVersionSeen: () => Promise<void>;
   readonly setLastExportedAt: (at: string) => Promise<void>;
   readonly setRate: (rate: Rate) => Promise<void>;
@@ -41,6 +44,7 @@ const initial: State = {
   lastEntryCurrency: "CAD",
   lastExportedAt: null,
   lastSeenVersion: APP_VERSION,
+  view: "list",
 };
 
 const upsert = (pins: readonly Pin[], pin: Pin): readonly Pin[] =>
@@ -58,8 +62,9 @@ export const useCollection = (repo: Repo): Collection => {
       repo.getMeta("lastEntryCurrency"),
       repo.getMeta("lastExportedAt"),
       repo.getMeta("lastSeenVersion"),
+      repo.getMeta("collectionView"),
     ])
-      .then(([pins, rate, currency, entry, exported, seen]) => {
+      .then(([pins, rate, currency, entry, exported, seen, view]) => {
         // A first install has nothing to announce, so it starts out as having seen this version.
         if (seen === null) void repo.setMeta("lastSeenVersion", APP_VERSION).catch(() => undefined);
         setState({
@@ -70,6 +75,7 @@ export const useCollection = (repo: Repo): Collection => {
           lastEntryCurrency: entry === "USD" ? "USD" : "CAD",
           lastExportedAt: exported,
           lastSeenVersion: seen ?? APP_VERSION,
+          view: parseView(view),
         });
       })
       .catch(() => setLoadError(true));
@@ -93,6 +99,13 @@ export const useCollection = (repo: Repo): Collection => {
     async (at: string) => {
       setState((s) => ({ ...s, lastExportedAt: at }));
       await repo.setMeta("lastExportedAt", at);
+    },
+    [repo],
+  );
+  const setView = useCallback(
+    async (view: CollectionView) => {
+      setState((s) => ({ ...s, view }));
+      await repo.setMeta("collectionView", view);
     },
     [repo],
   );
@@ -141,6 +154,8 @@ export const useCollection = (repo: Repo): Collection => {
     setRate,
     lastExportedAt: state.lastExportedAt,
     lastSeenVersion: state.lastSeenVersion,
+    view: state.view,
+    setView,
     markVersionSeen,
     setLastExportedAt,
     setDisplayCurrency,

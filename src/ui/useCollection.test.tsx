@@ -65,4 +65,24 @@ describe("useCollection", () => {
     expect(result.current.display.rate.cadPerUsd).toBe(1.5);
     expect(JSON.parse((await repo.getMeta("rate")) ?? "null")).toEqual({ cadPerUsd: 1.5, asOf: "2026-12-01" });
   });
+
+  it("defaults to the list view, remembers a change, and ignores a junk saved value", async () => {
+    const repo = await fresh();
+    const first = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(first.result.current.loaded).toBe(true));
+    expect(first.result.current.view).toBe("list");
+    await act(() => first.result.current.setView("grid"));
+    expect(first.result.current.view).toBe("grid");
+    first.unmount();
+
+    const second = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(second.result.current.loaded).toBe(true));
+    expect(second.result.current.view).toBe("grid");
+    second.unmount();
+
+    await repo.setMeta("collectionView", "sideways");
+    const third = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(third.result.current.loaded).toBe(true));
+    expect(third.result.current.view).toBe("list");
+  });
 });

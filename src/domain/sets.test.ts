@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newPin, type Pin } from "./pin";
-import { lookupLinks, seriesDefaults, setProgress } from "./sets";
+import { lookupLinks, progressFor, seriesDefaults, setProgress } from "./sets";
 
 const pin = (series: string, extra: Partial<Pin> = {}) => newPin({ name: "P", series, ...extra });
 const find = (pins: readonly Pin[], name: string) => setProgress(pins).find((s) => s.name === name);
@@ -98,5 +98,16 @@ describe("lookupLinks", () => {
   });
   it("trims the name", () => {
     expect(new URL(lookupLinks("  Dumbo ")[0]!.href).searchParams.get("filter_name")).toBe("Dumbo");
+  });
+});
+
+describe("progressFor", () => {
+  it("finds the set a pin's series belongs to, however it is spelled", () => {
+    const pins = [pin("Ghosts", { setSize: 4 }), pin("ghosts ")];
+    expect(progressFor(pins, " GHOSTS")).toMatchObject({ name: "Ghosts", size: 4, owned: 2 });
+  });
+  it("is null for a blank or unknown series", () => {
+    expect(progressFor([pin("Ghosts")], "")).toBeNull();
+    expect(progressFor([pin("Ghosts")], "Other")).toBeNull();
   });
 });

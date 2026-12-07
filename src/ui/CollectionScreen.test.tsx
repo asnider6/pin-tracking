@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DisplayContext } from "../domain/collection";
+import type { CollectionView, DisplayContext } from "../domain/collection";
 import { newPin, type Currency, type Pin } from "../domain/pin";
 import { CollectionScreen } from "./CollectionScreen";
 
@@ -33,6 +33,7 @@ const Harness = ({
   scope = "own",
   onOpen = () => {},
   onWhatsNew = () => {},
+  onGotIt = () => {},
   updateNote = null,
   toast = null,
 }: {
@@ -40,10 +41,12 @@ const Harness = ({
   scope?: "own" | "want";
   onOpen?: (id: string) => void;
   onWhatsNew?: () => void;
+  onGotIt?: (pin: Pin) => void;
   updateNote?: string | null;
   toast?: string | null;
 }) => {
   const [currency, setCurrency] = useState<Currency>("CAD");
+  const [view, setView] = useState<CollectionView>("list");
   const display: DisplayContext = { currency, rate };
   return (
     <CollectionScreen
@@ -56,6 +59,9 @@ const Harness = ({
       onBackup={() => {}}
       onCurrency={() => {}}
       onWhatsNew={onWhatsNew}
+      onGotIt={onGotIt}
+      view={view}
+      onView={setView}
       version="1.1.0"
       updateNote={updateNote}
       toast={toast}
@@ -86,7 +92,6 @@ describe("CollectionScreen", () => {
     render(<Harness scope="want" />);
     expect(screen.getByText("Ariel Wish")).toBeTruthy();
     expect(screen.queryByText("Mickey 50th")).toBeNull();
-    expect(within(row("Ariel Wish")).getByText(/Want/)).toBeTruthy();
   });
 
   it("no longer has an Own / Want switch", () => {
@@ -192,6 +197,74 @@ describe("CollectionScreen", () => {
     expect(screen.getByRole("status").textContent).toBe("Added to your collection");
   });
 
+  describe("list and grid", () => {
+    it("switches between a list and a grid of photos", async () => {
+      render(<Harness />);
+      expect(document.querySelector(".pin-list")).not.toBeNull();
+      expect(document.querySelector(".pin-grid")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Grid" }));
+      expect(document.querySelector(".pin-grid")).not.toBeNull();
+      expect(document.querySelector(".pin-list")).toBeNull();
+      expect(screen.getByRole("button", { name: "Grid" }).getAttribute("aria-pressed")).toBe("true");
+      await userEvent.click(screen.getByRole("button", { name: "List" }));
+      expect(document.querySelector(".pin-list")).not.toBeNull();
+    });
+
+    it("opens a pin from the grid", async () => {
+      const onOpen = vi.fn();
+      render(<Harness onOpen={onOpen} />);
+      await userEvent.click(screen.getByRole("button", { name: "Grid" }));
+      await userEvent.click(screen.getByRole("button", { name: /Mickey 50th/ }));
+      expect(onOpen).toHaveBeenCalledWith(mickey.id);
+    });
+
+    it("keeps search and totals working in the grid", async () => {
+      render(<Harness />);
+      await userEvent.click(screen.getByRole("button", { name: "Grid" }));
+      await userEvent.type(screen.getByRole("searchbox"), "stitch");
+      expect(screen.queryByText("Mickey 50th")).toBeNull();
+      expect(screen.getByTestId("totals").textContent).toContain("$20.00");
+    });
+  });
+
+  describe("wishlist cards", () => {
+    const wanted = newPin({ name: "Ariel Wish", isOwned: false, series: "Mermaids", setSize: 3 });
+    const owned = newPin({ name: "Flounder", series: "Mermaids" });
+
+    it("shows big cards with a Got it! button instead of the list and the view toggle", () => {
+      render(<Harness list={[wanted, owned]} scope="want" />);
+      expect(document.querySelector(".wish-cards")).not.toBeNull();
+      expect(screen.getByRole("button", { name: "Got it! Ariel Wish" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Grid" })).toBeNull();
+    });
+
+    it("hints how far along its set is", () => {
+      render(<Harness list={[wanted, owned]} scope="want" />);
+      expect(screen.getByText("1 of 3 in Mermaids")).toBeTruthy();
+    });
+
+    it("has no set hint for a pin that is not in a set with a size", () => {
+      render(<Harness list={[newPin({ name: "Loose", isOwned: false })]} scope="want" />);
+      expect(document.querySelector(".wish-set")).toBeNull();
+    });
+
+    it("tells the app which pin was got, without opening it", async () => {
+      const onGotIt = vi.fn();
+      const onOpen = vi.fn();
+      render(<Harness list={[wanted]} scope="want" onGotIt={onGotIt} onOpen={onOpen} />);
+      await userEvent.click(screen.getByRole("button", { name: "Got it! Ariel Wish" }));
+      expect(onGotIt).toHaveBeenCalledWith(wanted);
+      expect(onOpen).not.toHaveBeenCalled();
+    });
+
+    it("opens the pin when its card is tapped", async () => {
+      const onOpen = vi.fn();
+      render(<Harness list={[wanted]} scope="want" onOpen={onOpen} />);
+      await userEvent.click(screen.getByText("Ariel Wish"));
+      expect(onOpen).toHaveBeenCalledWith(wanted.id);
+    });
+  });
+
   it("shows the backup reminder when given one", () => {
     render(
       <CollectionScreen
@@ -204,6 +277,9 @@ describe("CollectionScreen", () => {
         onBackup={() => {}}
         onCurrency={() => {}}
         onWhatsNew={() => {}}
+        onGotIt={() => {}}
+        view="list"
+        onView={() => {}}
         version="1.1.0"
         backupNudge="You've changed things since your last backup."
       />,

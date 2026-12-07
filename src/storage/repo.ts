@@ -11,8 +11,23 @@ export type Repo = {
   readonly setMeta: (key: MetaKey, value: string) => Promise<void>;
 };
 
+/** Photos are kept as plain bytes: Safari can fail to store Blob objects in IndexedDB. */
+type StoredPhoto = { readonly bytes: ArrayBuffer; readonly type: string };
+type StoredPin = Omit<Pin, "photo"> & { readonly photo: StoredPhoto | Blob | null };
+
+const toStored = async (pin: Pin): Promise<StoredPin> => ({
+  ...pin,
+  photo: pin.photo === null ? null : { bytes: await pin.photo.arrayBuffer(), type: pin.photo.type },
+});
+
+/** Reads both the bytes form and the Blob form earlier versions wrote. */
+const fromStored = (stored: StoredPin): Pin => ({
+  ...stored,
+  photo: stored.photo === null || stored.photo instanceof Blob ? stored.photo : new Blob([stored.photo.bytes], { type: stored.photo.type }),
+});
+
 interface LedgerDB extends DBSchema {
-  pins: { key: string; value: Pin };
+  pins: { key: string; value: StoredPin };
   meta: { key: MetaKey; value: string };
 }
 
@@ -24,10 +39,11 @@ export const openRepo = async (name = "pin-ledger"): Promise<Repo> => {
     },
   });
   return {
-    listPins: () => db.getAll("pins"),
+    listPins: async () => (await db.getAll("pins")).map(fromStored),
     putPins: async (pins) => {
+      const stored = await Promise.all(pins.map(toStored));
       const tx = db.transaction("pins", "readwrite");
-      await Promise.all([...pins.map((pin) => tx.store.put(pin)), tx.done]);
+      await Promise.all([...stored.map((pin) => tx.store.put(pin)), tx.done]);
     },
     deletePin: (id) => db.delete("pins", id),
     getMeta: async (key) => (await db.get("meta", key)) ?? null,

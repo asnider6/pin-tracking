@@ -16,6 +16,10 @@ type View =
   | { readonly name: "currency" }
   | { readonly name: "form"; readonly pin: Pin | null; readonly stored: boolean };
 
+/** The browser's name for what went wrong, e.g. "QuotaExceededError", so a failure can be diagnosed from a screenshot. */
+const errorName = (error: unknown): string =>
+  typeof error === "object" && error !== null && "name" in error && typeof error.name === "string" ? error.name : "unknown error";
+
 export const App = ({ repo }: { repo: Repo }) => {
   const collection = useCollection(repo);
   const [view, setView] = useState<View>({ name: "list" });
@@ -31,8 +35,8 @@ export const App = ({ repo }: { repo: Repo }) => {
     try {
       await write();
       return true;
-    } catch {
-      setProblem(message);
+    } catch (error) {
+      setProblem(`${message} (${errorName(error)})`);
       return false;
     }
   };

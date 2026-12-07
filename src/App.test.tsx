@@ -30,6 +30,24 @@ describe("App", () => {
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Stitch");
   });
 
+  it("names the browser's error in the failure message so it can be diagnosed", async () => {
+    const repo = await freshRepo();
+    render(
+      <App
+        repo={{
+          ...repo,
+          putPins: async () => {
+            throw new DOMException("Error preparing Blob/File data to be stored in object store", "UnknownError");
+          },
+        }}
+      />,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "+ Add pin" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Stitch");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/UnknownError/);
+  });
+
   it("says so, with a way to retry, when her pins can't be opened", async () => {
     const repo = await freshRepo();
     render(

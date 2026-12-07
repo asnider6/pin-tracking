@@ -27,8 +27,10 @@ export const App = ({ repo }: { repo: Repo }) => {
   const collection = useCollection(repo);
   const [view, setView] = useState<View>({ name: "list" });
   const [problem, setProblem] = useState<string | null>(null);
+  const [justAdded, setJustAdded] = useState(false);
   const go = (next: View) => {
     setProblem(null);
+    setJustAdded(false);
     setView(next);
   };
   const toList = () => go({ name: "list" });
@@ -86,9 +88,11 @@ export const App = ({ repo }: { repo: Repo }) => {
           defaultCurrency={collection.lastEntryCurrency}
           onCurrencyUsed={(currency) => void collection.setLastEntryCurrency(currency)}
           onSave={(saved) =>
-            void attempt(() => collection.save(saved), "Couldn't save that pin. What you typed is still here, so try again.").then(
-              (ok) => ok && toList(),
-            )
+            void attempt(() => collection.save(saved), "Couldn't save that pin. What you typed is still here, so try again.").then((ok) => {
+              if (!ok) return;
+              toList();
+              setJustAdded(!stored);
+            })
           }
           onDelete={
             stored && pin !== null
@@ -117,6 +121,7 @@ export const App = ({ repo }: { repo: Repo }) => {
           void collection.markVersionSeen().catch(() => undefined);
           go({ name: "whatsnew" });
         }}
+        toast={justAdded ? "Added to your collection" : null}
         version={APP_VERSION}
         updateNote={collection.lastSeenVersion === APP_VERSION ? null : `Updated to version ${APP_VERSION}. See what's new`}
       />

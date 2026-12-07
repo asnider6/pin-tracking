@@ -4,6 +4,7 @@ import { convert } from "../domain/currency";
 import { formatMoney } from "../domain/money";
 import type { Currency, Money, Pin } from "../domain/pin";
 import { FilterPanel } from "./FilterPanel";
+import { Sparkle } from "./Sparkle";
 import { Thumb } from "./Thumb";
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
   readonly onWhatsNew: () => void;
   readonly version: string;
   readonly updateNote?: string | null;
+  readonly toast?: string | null;
 };
 
 const SORT_LABELS: Readonly<Record<SortKey, string>> = {
@@ -29,10 +31,19 @@ const SORT_LABELS: Readonly<Record<SortKey, string>> = {
   releaseYear: "Release year",
 };
 
+/** A warm one-line summary of the whole collection (not the current filter). */
+const collectionLine = (pins: readonly Pin[]): string => {
+  if (pins.length === 0) return "Your story starts with the first pin.";
+  const owned = pins.filter((p) => p.isOwned).length;
+  const wanted = pins.length - owned;
+  const collected = `${owned} ${owned === 1 ? "pin" : "pins"} collected`;
+  return wanted > 0 ? `${collected}, ${wanted} on your wishlist` : collected;
+};
+
 const OWNERSHIP_LABELS = { all: "All", own: "Own", want: "Want" } as const;
 
 const emptyStateMessage = (total: number, shownCount: number): string | null => {
-  if (total === 0) return "Add your first pin to start your ledger.";
+  if (total === 0) return "Add your first pin to start your collection.";
   return shownCount === 0 ? "No pins match those filters." : null;
 };
 
@@ -82,6 +93,7 @@ export const CollectionScreen = ({
   onWhatsNew,
   version,
   updateNote = null,
+  toast = null,
 }: Props) => {
   const [filter, setFilter] = useState<Filter>(emptyFilter);
   const [sort, setSort] = useState<Sort>({ key: "dateAdded", direction: "desc" });
@@ -92,8 +104,14 @@ export const CollectionScreen = ({
 
   return (
     <div className="screen">
-      <header className="bar">
-        <h1>My Pins</h1>
+      <header className="bar hero">
+        <div className="hero-title">
+          <h1>My Pin Collection</h1>
+          <p className="hero-sub">
+            <Sparkle />
+            {collectionLine(pins)}
+          </p>
+        </div>
         <div className="bar-actions">
           <button type="button" onClick={onCurrency}>
             CAD/USD rate
@@ -172,6 +190,7 @@ export const CollectionScreen = ({
 
       {emptyMessage !== null && (
         <div className="empty">
+          <Sparkle className="empty-spark" />
           <p>{emptyMessage}</p>
           {pins.length === 0 && (
             <p>Tap + Add pin below. Only the name is required, and you can fill in the price, photo and the rest any time.</p>
@@ -192,6 +211,13 @@ export const CollectionScreen = ({
           What's new
         </button>
       </footer>
+
+      {toast !== null && (
+        <p role="status" className="toast">
+          <Sparkle />
+          {toast}
+        </p>
+      )}
 
       <button type="button" className="fab" onClick={onAdd}>
         + Add pin

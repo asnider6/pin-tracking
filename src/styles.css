@@ -1,34 +1,40 @@
-@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/fraunces/opsz.css";
 @import "@fontsource-variable/figtree";
 
 /* Design tokens. Mobile first: base styles are the phone; wider screens only add. */
+/* Storybook night: midnight indigo and starlight gold, on warm ivory pages. */
 :root {
-  --ink: #171a2e;
-  --muted: #5d6279;
-  --paper: #eef0f6;
-  --surface: #ffffff;
-  --line: #d5d8e4;
-  --action: #2b4fd8;
-  --action-ink: #ffffff;
+  --night: #14173a;
+  --night-2: #2a2f78;
+  --gold: #e8c15a;
+  --ivory: #fbf5e4;
+  --ink: #1f1b3d;
+  --muted: #5f5a82;
+  --paper: #f8f2e3;
+  --surface: #fffcf4;
+  --line: #e3d9bd;
+  --action: var(--gold);
+  --action-ink: var(--night);
+  --focus: #3b34a5;
   --rim: #c49a2c;
   --trade: #1f8a63;
-  --nudge: #fff3d6;
-  --display: "Bricolage Grotesque Variable", "Helvetica Neue", Arial, sans-serif;
+  --nudge: #fbefc8;
+  --display: "Fraunces Variable", Georgia, "Times New Roman", serif;
   --body: "Figtree Variable", "Helvetica Neue", Arial, sans-serif;
   --radius: 14px;
   --gap: 12px;
+  --gutter: max(16px, calc((100vw - 760px) / 2));
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --ink: #eceffa;
-    --muted: #a3a8c0;
-    --paper: #12141f;
-    --surface: #1b1e2d;
-    --line: #333852;
-    --action: #7d97ff;
-    --action-ink: #101322;
-    --rim: #e0b94f;
+    --ink: #f3eee0;
+    --muted: #b0b4dc;
+    --paper: #0e1030;
+    --surface: #181c48;
+    --line: #2f3578;
+    --focus: #e8c15a;
+    --rim: #e8c15a;
     --trade: #4fcf9c;
     --nudge: #3a3220;
     color-scheme: dark;
@@ -48,7 +54,8 @@ body {
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -56,35 +63,71 @@ button {
   cursor: pointer;
 }
 :focus-visible {
-  outline: 3px solid var(--action);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
 .screen {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: env(safe-area-inset-top) 16px calc(96px + env(safe-area-inset-bottom));
+  padding: 0 var(--gutter) calc(96px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: var(--gap);
 }
 
-/* Top bar */
+/* Top bar: a strip of night sky across the top of every screen */
 .bar {
+  margin: 0 calc(-1 * var(--gutter));
+  padding: calc(env(safe-area-inset-top) + 14px) var(--gutter) 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 16px;
+  gap: 12px;
+  color: var(--ivory);
+  border-radius: 0 0 26px 26px;
+  background-color: var(--night);
+  background-image:
+    radial-gradient(2.4px 2.4px at 9% 30%, rgb(255 255 255 / 0.85) 50%, transparent 52%),
+    radial-gradient(1.8px 1.8px at 27% 74%, rgb(232 193 90 / 0.9) 50%, transparent 52%),
+    radial-gradient(2.6px 2.6px at 52% 24%, rgb(232 193 90 / 0.9) 50%, transparent 52%),
+    radial-gradient(2px 2px at 71% 68%, rgb(255 255 255 / 0.8) 50%, transparent 52%),
+    radial-gradient(2.6px 2.6px at 88% 22%, rgb(255 255 255 / 0.85) 50%, transparent 52%),
+    radial-gradient(2px 2px at 95% 80%, rgb(232 193 90 / 0.9) 50%, transparent 52%),
+    linear-gradient(160deg, var(--night-2), var(--night) 70%);
 }
 .bar h1 {
-  font: 700 1.9rem/1.1 var(--display);
+  font: 600 1.55rem/1.15 var(--display);
   margin: 0;
+}
+.bar button {
+  background: transparent;
+  color: var(--gold);
+  border: 1px solid rgb(232 193 90 / 0.6);
+  border-radius: 99px;
+  padding: 0 16px;
+  min-height: 44px;
+}
+.hero {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 22px;
+}
+.hero h1 {
+  font-size: 2.05rem;
+  font-variation-settings: "opsz" 72;
+}
+.hero-sub {
+  margin: 4px 0 0;
+  color: var(--gold);
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .bar-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
-.bar-actions button,
 .sort button {
   background: transparent;
   border: 1px solid var(--line);
@@ -102,10 +145,12 @@ button {
   padding: 0 22px;
   border: 0;
   border-radius: 99px;
-  background: var(--action);
-  color: var(--action-ink);
+  background: linear-gradient(180deg, #f4d77f, var(--gold) 60%, #d8aa3e);
+  color: var(--night);
   font-weight: 700;
-  box-shadow: 0 6px 18px rgb(23 26 46 / 0.28);
+  box-shadow:
+    0 6px 18px rgb(20 23 58 / 0.35),
+    0 0 0 3px rgb(20 23 58 / 0.12);
 }
 
 .nudge {
@@ -163,8 +208,8 @@ button {
   min-height: 44px;
 }
 .segmented button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--night);
+  color: var(--gold);
   font-weight: 700;
 }
 .control-row {
@@ -209,7 +254,7 @@ button {
 .check input {
   width: 22px;
   height: 22px;
-  accent-color: var(--action);
+  accent-color: var(--focus);
 }
 .sort {
   display: flex;
@@ -282,6 +327,7 @@ button {
 
 /* The pin medallion: gold rim when owned, dashed when still wanted */
 .thumb {
+  flex: none;
   width: 56px;
   height: 56px;
   border-radius: 50%;
@@ -290,7 +336,8 @@ button {
   border: 3px solid var(--rim);
   box-shadow:
     inset 0 0 0 2px var(--surface),
-    0 1px 3px rgb(23 26 46 / 0.25);
+    0 0 10px rgb(232 193 90 / 0.5),
+    0 1px 3px rgb(20 23 58 / 0.3);
   display: block;
 }
 .thumb.is-want {
@@ -308,11 +355,15 @@ button {
 .empty p {
   margin: 0 0 8px;
 }
+.empty-spark {
+  font-size: 2.6rem;
+  color: var(--rim);
+  margin-bottom: 8px;
+}
 
 @media (min-width: 768px) {
-  .screen {
-    padding-left: 24px;
-    padding-right: 24px;
+  :root {
+    --gutter: max(24px, calc((100vw - 760px) / 2));
   }
   .filter-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -326,7 +377,7 @@ button {
   }
   .pin-row:active {
     transform: scale(0.99);
-    border-color: var(--action);
+    border-color: var(--rim);
   }
 }
 
@@ -466,9 +517,9 @@ button {
   background: var(--surface);
 }
 .form-actions .primary {
-  background: var(--action);
-  color: var(--action-ink);
-  border-color: var(--action);
+  background: var(--night);
+  color: var(--gold);
+  border-color: var(--night);
   font-weight: 700;
   flex: 1;
 }
@@ -476,13 +527,6 @@ button {
   color: #b3261e;
   border-color: #b3261e;
   margin-left: auto;
-}
-.form .bar button {
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  min-height: 44px;
-  padding: 0 16px;
 }
 
 /* Backup and settings panels */
@@ -509,8 +553,8 @@ button {
   padding: 0 22px;
   border: 0;
   border-radius: 99px;
-  background: var(--action);
-  color: var(--action-ink);
+  background: var(--night);
+  color: var(--gold);
   font-weight: 700;
 }
 .problems {
@@ -553,7 +597,7 @@ button {
 .app-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 12px;
   padding: 16px 0 96px;
   color: var(--muted);
@@ -582,4 +626,80 @@ button {
 }
 .release li {
   margin-bottom: 4px;
+}
+
+/* A short "added" moment, shown once after a new pin is saved */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 99px;
+  background: var(--night);
+  color: var(--gold);
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgb(20 23 58 / 0.4);
+  pointer-events: none;
+  animation: toast-life 3.2s ease forwards;
+}
+@keyframes toast-life {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation-name: toast-life-moving;
+  }
+  .toast svg {
+    animation: spark-pop 700ms ease-out;
+  }
+  @keyframes toast-life-moving {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, 12px);
+    }
+    10%,
+    80% {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -6px);
+      visibility: hidden;
+    }
+  }
+  @keyframes spark-pop {
+    0% {
+      transform: scale(0) rotate(-90deg);
+    }
+    70% {
+      transform: scale(1.5) rotate(15deg);
+    }
+    100% {
+      transform: scale(1) rotate(0);
+    }
+  }
+}
+.app-footer button {
+  background: none;
+  border: 0;
+  color: var(--focus);
+  text-decoration: underline;
+  min-height: 44px;
+  padding: 0 4px;
 }

@@ -33,11 +33,13 @@ const Harness = ({
   onOpen = () => {},
   onWhatsNew = () => {},
   updateNote = null,
+  toast = null,
 }: {
   list?: readonly Pin[];
   onOpen?: (id: string) => void;
   onWhatsNew?: () => void;
   updateNote?: string | null;
+  toast?: string | null;
 }) => {
   const [currency, setCurrency] = useState<Currency>("CAD");
   const display: DisplayContext = { currency, rate };
@@ -53,6 +55,7 @@ const Harness = ({
       onWhatsNew={onWhatsNew}
       version="1.1.0"
       updateNote={updateNote}
+      toast={toast}
     />
   );
 };
@@ -150,6 +153,22 @@ describe("CollectionScreen", () => {
     render(<Harness onWhatsNew={onWhatsNew} updateNote="Updated to version 1.1.0. See what's new" />);
     await userEvent.click(screen.getByRole("button", { name: "Updated to version 1.1.0. See what's new" }));
     expect(onWhatsNew).toHaveBeenCalled();
+  });
+
+  it("greets her with a friendly title and a warm line about her collection", () => {
+    render(<Harness />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("My Pin Collection");
+    expect(screen.getByText("1 pin collected, 1 on your wishlist")).toBeTruthy();
+  });
+
+  it("invites her to begin when there are no pins yet", () => {
+    render(<Harness list={[]} />);
+    expect(screen.getByText("Your story starts with the first pin.")).toBeTruthy();
+  });
+
+  it("celebrates with a short message when asked to", () => {
+    render(<Harness toast="Added to your collection" />);
+    expect(screen.getByRole("status").textContent).toBe("Added to your collection");
   });
 
   it("shows the backup reminder when given one", () => {

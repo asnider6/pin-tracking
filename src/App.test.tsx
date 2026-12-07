@@ -91,4 +91,19 @@ describe("App", () => {
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.queryByRole("button", { name: /Updated to version/ })).toBeNull();
   });
+
+  it("celebrates a newly added pin, but not an edit to an existing one", async () => {
+    const repo = await freshRepo();
+    render(<App repo={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "+ Add pin" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Stitch");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Added to your collection");
+
+    await userEvent.click(screen.getByText("Stitch"));
+    await userEvent.type(screen.getByLabelText("Notes"), "Gift");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("button", { name: "+ Add pin" });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });

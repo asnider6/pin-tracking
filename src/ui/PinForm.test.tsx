@@ -304,6 +304,55 @@ describe("PinForm", () => {
     });
   });
 
+  describe("duplicate check", () => {
+    const have = newPin({ name: "Stitch Pirate" });
+    const want = newPin({ name: "Ariel Wish", isOwned: false });
+    const dupSetup = (extra: Partial<Parameters<typeof PinForm>[0]> = {}) => {
+      const onOpenPin = vi.fn();
+      const onMarkGotIt = vi.fn();
+      const result = setup(null, { pins: [have, want], checkDuplicates: true, onOpenPin, onMarkGotIt, ...extra });
+      return { ...result, onOpenPin, onMarkGotIt };
+    };
+
+    it("says she already has a pin with this name, and lets her open it", async () => {
+      const { onOpenPin } = dupSetup();
+      expect(screen.queryByText("You already have this one")).toBeNull();
+      await userEvent.type(screen.getByLabelText("Name"), "stitch pirate");
+      expect(screen.getByText("You already have this one")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Stitch Pirate" }));
+      expect(onOpenPin).toHaveBeenCalledWith(have.id);
+    });
+
+    it("says when the pin is on her wishlist and offers to mark it as got", async () => {
+      const { onMarkGotIt } = dupSetup();
+      await userEvent.type(screen.getByLabelText("Name"), "Ariel Wish");
+      expect(screen.getByText("This is on your wishlist")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Mark as got it" }));
+      expect(onMarkGotIt).toHaveBeenCalledWith(want);
+    });
+
+    it("never blocks Save, and the note goes away when the name no longer matches", async () => {
+      const { onSave } = dupSetup();
+      await userEvent.type(screen.getByLabelText("Name"), "Stitch Pirate");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(saved(onSave).name).toBe("Stitch Pirate");
+      await userEvent.type(screen.getByLabelText("Name"), " Two");
+      expect(screen.queryByText("You already have this one")).toBeNull();
+    });
+
+    it("stays quiet unless it was asked to check", async () => {
+      setup(null, { pins: [have, want] });
+      await userEvent.type(screen.getByLabelText("Name"), "Stitch Pirate");
+      expect(screen.queryByText("You already have this one")).toBeNull();
+    });
+
+    it("does not flag a pin against itself", () => {
+      dupSetup({ initial: want });
+      expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Ariel Wish");
+      expect(screen.queryByText("This is on your wishlist")).toBeNull();
+    });
+  });
+
   describe("More details", () => {
     const isOpen = () => (document.querySelector("details.more") as HTMLDetailsElement).open;
     it("is closed for a new pin and for a pin with no details", () => {

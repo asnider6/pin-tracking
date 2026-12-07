@@ -15,13 +15,13 @@ import { TabBar, type Tab } from "./ui/TabBar";
 import { WhatsNewScreen } from "./ui/WhatsNewScreen";
 import { useCollection } from "./ui/useCollection";
 
-/** `stored` tells the form whether the pin already exists (edit) or is new, e.g. a fresh duplicate. */
+/** `stored` tells the form whether the pin already exists (edit) or is new, e.g. a fresh duplicate. `fresh` marks a brand-new pin from Add pin. */
 type View =
   | { readonly name: "list" }
   | { readonly name: "backup" }
   | { readonly name: "currency" }
   | { readonly name: "whatsnew" }
-  | { readonly name: "form"; readonly pin: Pin | null; readonly stored: boolean };
+  | { readonly name: "form"; readonly pin: Pin | null; readonly stored: boolean; readonly fresh?: boolean };
 
 /** The browser's name for what went wrong, e.g. "QuotaExceededError", so a failure can be diagnosed from a screenshot. */
 const errorName = (error: unknown): string =>
@@ -126,6 +126,13 @@ export const App = ({ repo }: { repo: Repo }) => {
           }
           onDuplicate={stored ? (copy) => go({ name: "form", pin: copy, stored: false }) : undefined}
           onCancel={toList}
+          checkDuplicates={view.fresh === true}
+          onOpenPin={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
+          onMarkGotIt={(wanted) => {
+            toList();
+            setTab("wishlist");
+            setGotIt(wanted);
+          }}
         />
       );
     }
@@ -152,7 +159,7 @@ export const App = ({ repo }: { repo: Repo }) => {
             void attempt(() => collection.setDisplayCurrency(currency), "Couldn't change the currency. Try again.")
           }
           onOpen={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
-          onAdd={() => go({ name: "form", pin: tab === "wishlist" ? newPin({ isOwned: false }) : null, stored: false })}
+          onAdd={() => go({ name: "form", pin: tab === "wishlist" ? newPin({ isOwned: false }) : null, stored: false, fresh: true })}
           onBackup={() => go({ name: "backup" })}
           backupNudge={backupNudge(collection.pins, collection.lastExportedAt, new Date())}
           onCurrency={() => go({ name: "currency" })}

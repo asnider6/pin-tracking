@@ -59,6 +59,7 @@ Run these on an actual iPhone and iPad. Record the date, device and iOS version,
 - [ ] Version 2.1.0: on a pin with a name, the PinPics, Pin Trading Database and eBay sold prices links each open the right search in a new tab from the installed app, and eBay shows only sold listings (check on ebay.ca).
 - [ ] Version 2.1.0: Sets tab shows progress, and the "Fill in from your other ... pins" button appears after typing a series she has used.
 - [ ] Version 2.2.0: the List / Grid switch changes the layout and is remembered after closing the app; Wishlist cards show photos; **Got it!** opens the sheet above the keyboard and moves the pin to Collection.
+- [ ] Version 2.3.0: adding a pin with the name of one she already has shows "You already have this one" (or the wishlist note with **Mark as got it**) and still lets her save; editing a pin and the Duplicate button show no note.
 
 ### Results
 

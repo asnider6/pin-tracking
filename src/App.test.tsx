@@ -180,6 +180,46 @@ describe("App", () => {
     expect(document.querySelector(".pin-grid")).not.toBeNull();
   });
 
+  describe("duplicate check", () => {
+    it("warns while adding a pin she already has, and opens that pin when she taps it", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Stitch Pirate" })]);
+      render(<App repo={repo} />);
+      await userEvent.click(await screen.findByRole("button", { name: "+ Add pin" }));
+      await userEvent.type(screen.getByLabelText("Name"), "stitch pirate");
+      expect(screen.getByText("You already have this one")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Stitch Pirate" }));
+      expect(screen.getByRole("heading", { name: "Edit pin" })).toBeTruthy();
+      expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Stitch Pirate");
+    });
+
+    it("turns a wishlist match into Got it! without adding a second pin", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Ariel", isOwned: false })]);
+      render(<App repo={repo} />);
+      await userEvent.click(await screen.findByRole("button", { name: "+ Add pin" }));
+      await userEvent.type(screen.getByLabelText("Name"), "Ariel");
+      await userEvent.click(screen.getByRole("button", { name: "Mark as got it" }));
+      expect(screen.getByRole("dialog", { name: /Got it/ })).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByText("Moved to your collection");
+      const pins = await repo.listPins();
+      expect(pins).toHaveLength(1);
+      expect(pins[0]?.isOwned).toBe(true);
+    });
+
+    it("does not nag when editing a pin or making a deliberate duplicate", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Stitch Pirate" })]);
+      render(<App repo={repo} />);
+      await userEvent.click(await screen.findByText("Stitch Pirate"));
+      expect(screen.queryByText("You already have this one")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+      expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Stitch Pirate");
+      expect(screen.queryByText("You already have this one")).toBeNull();
+    });
+  });
+
   it("shows the tab bar on the lists but not on the form", async () => {
     const repo = await freshRepo();
     render(<App repo={repo} />);

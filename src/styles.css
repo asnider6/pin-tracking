@@ -907,3 +907,41 @@ button {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* "You already have this one" note under the name field */
+.dupe-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--nudge);
+  border-radius: var(--radius);
+}
+.dupe-note ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dupe-note li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.dupe-note li > button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.dupe-note li > .primary {
+  background: var(--night);
+  color: var(--gold);
+  border-color: var(--night);
+  font-weight: 700;
+}

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { facetValues } from "../domain/collection";
 import { duplicatePin, hasDetails, newPin, type Condition, type Currency, type EditionType, type Pin } from "../domain/pin";
 import { downscalePhoto } from "../storage/photo";
+import { findDuplicates } from "../domain/duplicates";
 import { lookupLinks, seriesDefaults } from "../domain/sets";
 import { addCharacters, fromDraft, toDraft, type Draft, type FieldErrors } from "./draft";
 import { EDITION_LABELS } from "./FilterPanel";
@@ -16,6 +17,10 @@ type Props = {
   readonly onDelete?: (id: string) => void;
   readonly onDuplicate?: (copy: Pin) => void;
   readonly onCancel: () => void;
+  /** Turn on the "you already have this" note. Only for adding a brand-new pin, never for edits or deliberate duplicates. */
+  readonly checkDuplicates?: boolean;
+  readonly onOpenPin?: (id: string) => void;
+  readonly onMarkGotIt?: (pin: Pin) => void;
 };
 
 const CONDITION_LABELS: Readonly<Record<Condition, string>> = { "": "Not recorded", mint: "Mint", good: "Good", flawed: "Flawed" };
@@ -49,7 +54,19 @@ const CurrencySelect = ({ label, value, onChange }: { label: string; value: Curr
   </select>
 );
 
-export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave, onDelete, onDuplicate, onCancel }: Props) => {
+export const PinForm = ({
+  initial,
+  pins,
+  defaultCurrency,
+  onCurrencyUsed,
+  onSave,
+  onDelete,
+  onDuplicate,
+  onCancel,
+  checkDuplicates = false,
+  onOpenPin,
+  onMarkGotIt,
+}: Props) => {
   const [base] = useState<Pin>(() => initial ?? newPin());
   const [draft, setDraft] = useState<Draft>(() => toDraft(initial, defaultCurrency));
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -102,6 +119,8 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
           releaseYear: d.releaseYear.trim() === "" && filling.releaseYear !== null ? String(filling.releaseYear) : d.releaseYear,
         }));
 
+  const duplicates = checkDuplicates ? findDuplicates(pins, draft.name, base.id) : [];
+
   const addPending = () => setDraft((d) => ({ ...d, characters: addCharacters(d.characters, d.pendingCharacter), pendingCharacter: "" }));
 
   return (
@@ -139,6 +158,27 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
       <Field id="name" label="Name" hint="Any name you will recognize, like the character and the design." error={errors.name}>
         <input id="name" placeholder="e.g. Stitch with ice cream" value={draft.name} onChange={(e) => set("name", e.target.value)} />
       </Field>
+
+      {duplicates.length > 0 && (
+        <div className="dupe-note" role="status">
+          <strong>{duplicates.some((pin) => pin.isOwned) ? "You already have this one" : "This is on your wishlist"}</strong>
+          <ul>
+            {duplicates.map((pin) => (
+              <li key={pin.id}>
+                <button type="button" onClick={() => onOpenPin?.(pin.id)}>
+                  {pin.name}
+                </button>
+                <small>{pin.isOwned ? "Own" : "Want"}</small>
+                {!pin.isOwned && onMarkGotIt !== undefined && (
+                  <button type="button" className="primary" onClick={() => onMarkGotIt(pin)}>
+                    Mark as got it
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {draft.name.trim() !== "" && (
         <div className="lookup-row">

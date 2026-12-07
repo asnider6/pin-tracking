@@ -89,5 +89,19 @@ export const seriesDefaults = (
   };
 };
 
-/** A web search she can open to read a pin's set size or year; nothing is fetched or stored by the app. */
-export const lookupUrl = (name: string): string => `https://www.google.com/search?q=${encodeURIComponent(`${name.trim()} disney pin`)}`;
+export type LookupLink = { readonly label: string; readonly href: string };
+
+const withParams = (base: string, params: Readonly<Record<string, string>>): string => `${base}?${new URLSearchParams(params).toString()}`;
+
+/** Links that open each site's own search for a pin, so she can read set size, year or sold prices there. Nothing is fetched by the app. */
+export const lookupLinks = (name: string): readonly LookupLink[] => {
+  const query = name.trim();
+  return [
+    { label: "PinPics", href: withParams("https://pinpics.com/pins/", { filter_name: query }) },
+    { label: "Pin Trading Database", href: withParams("https://www.pintradingdb.com/pinList.php", { txtSearch: query }) },
+    {
+      label: "eBay sold prices",
+      href: withParams("https://www.ebay.ca/sch/i.html", { _nkw: `${query} disney pin`, LH_Sold: "1", LH_Complete: "1" }),
+    },
+  ];
+};

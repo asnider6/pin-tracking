@@ -287,14 +287,20 @@ describe("PinForm", () => {
       expect(fillButton()).toBeNull();
     });
 
-    it("shows a Look up online link once there is a name, opening a web search in a new tab", async () => {
+    it("shows look-up links once there is a name, each opening in a new tab", async () => {
       setup();
-      expect(screen.queryByRole("link", { name: "Look up online" })).toBeNull();
-      await userEvent.type(screen.getByLabelText("Name"), "Stitch & Co");
-      const link = screen.getByRole("link", { name: "Look up online" }) as HTMLAnchorElement;
-      expect(link.target).toBe("_blank");
-      expect(link.rel).toContain("noopener");
-      expect(new URL(link.href).searchParams.get("q")).toBe("Stitch & Co disney pin");
+      expect(screen.queryByRole("link", { name: "PinPics" })).toBeNull();
+      await userEvent.type(screen.getByLabelText("Name"), "Dumbo");
+      const links = ["PinPics", "Pin Trading Database", "eBay sold prices"].map(
+        (name) => screen.getByRole("link", { name }) as HTMLAnchorElement,
+      );
+      links.forEach((link) => {
+        expect(link.target).toBe("_blank");
+        expect(link.rel).toContain("noopener");
+      });
+      expect(links[0]!.href).toBe("https://pinpics.com/pins/?filter_name=Dumbo");
+      expect(links[1]!.href).toBe("https://www.pintradingdb.com/pinList.php?txtSearch=Dumbo");
+      expect(links[2]!.href).toContain("LH_Sold=1");
     });
   });
 

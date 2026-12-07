@@ -803,6 +803,16 @@ button {
   margin: 8px 0 0;
   font-size: 1rem;
 }
+.lookup-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lookups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .lookup,
 .fill-set {
   align-self: flex-start;

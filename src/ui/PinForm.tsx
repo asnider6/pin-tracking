@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { facetValues } from "../domain/collection";
 import { duplicatePin, hasDetails, newPin, type Condition, type Currency, type EditionType, type Pin } from "../domain/pin";
 import { downscalePhoto } from "../storage/photo";
-import { lookupUrl, seriesDefaults } from "../domain/sets";
+import { lookupLinks, seriesDefaults } from "../domain/sets";
 import { addCharacters, fromDraft, toDraft, type Draft, type FieldErrors } from "./draft";
 import { EDITION_LABELS } from "./FilterPanel";
 import { Thumb } from "./Thumb";
@@ -141,9 +141,16 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
       </Field>
 
       {draft.name.trim() !== "" && (
-        <a className="lookup" href={lookupUrl(draft.name)} target="_blank" rel="noopener noreferrer">
-          Look up online
-        </a>
+        <div className="lookup-row">
+          <small className="hint">Look it up online to check its set, year or what it sells for:</small>
+          <div className="lookups">
+            {lookupLinks(draft.name).map((link) => (
+              <a key={link.label} className="lookup" href={link.href} target="_blank" rel="noopener noreferrer">
+                {link.label}
+              </a>
+            ))}
+          </div>
+        </div>
       )}
 
       <small className="hint">Own means it's in your collection. Want means it's on your wishlist.</small>

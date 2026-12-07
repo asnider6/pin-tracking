@@ -56,6 +56,8 @@ Run these on an actual iPhone and iPad. Record the date, device and iOS version,
 - [ ] Version 2.0.0: the Collection and Wishlist tabs sit above the home indicator and don't hide the **+ Add pin** button; each shows only its own pins.
 - [ ] Version 2.0.0: a pin with a series opens the form with More details already open; a new pin has it closed. Set size saves and shows again on edit.
 - [ ] Version 2.0.0: after removing and re-adding the app (with a backup first), the new My Pins icon and name appear and the backup restores every pin and photo.
+- [ ] Version 2.1.0: on a pin with a name, the PinPics, Pin Trading Database and eBay sold prices links each open the right search in a new tab from the installed app, and eBay shows only sold listings (check on ebay.ca).
+- [ ] Version 2.1.0: Sets tab shows progress, and the "Fill in from your other ... pins" button appears after typing a series she has used.
 
 ### Results
 

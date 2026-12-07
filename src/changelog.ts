@@ -8,7 +8,7 @@ export const changelog: readonly ChangelogEntry[] = [
     changes: [
       "New Sets tab: see how many pins you own in each set and how many are left to find.",
       "Type a series you've used before and tap one button to fill in its set size, maker and year.",
-      "A Look up online link on each pin, to check it on the web.",
+      "Look-up links on each pin that open PinPics, Pin Trading Database, or eBay's sold prices, so you can check a pin's set, year and what it really sells for.",
     ],
   },
   {

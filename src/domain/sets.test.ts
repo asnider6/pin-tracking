@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newPin, type Pin } from "./pin";
-import { lookupUrl, seriesDefaults, setProgress } from "./sets";
+import { lookupLinks, seriesDefaults, setProgress } from "./sets";
 
 const pin = (series: string, extra: Partial<Pin> = {}) => newPin({ name: "P", series, ...extra });
 const find = (pins: readonly Pin[], name: string) => setProgress(pins).find((s) => s.name === name);
@@ -74,10 +74,29 @@ describe("seriesDefaults", () => {
   });
 });
 
-describe("lookupUrl", () => {
-  it("searches the web for the pin by name and encodes it safely", () => {
-    const url = new URL(lookupUrl("Stitch & Co #1"));
-    expect(url.origin).toBe("https://www.google.com");
-    expect(url.searchParams.get("q")).toBe("Stitch & Co #1 disney pin");
+describe("lookupLinks", () => {
+  const links = lookupLinks("Stitch & Co #1");
+  const href = (label: string) => new URL(links.find((link) => link.label === label)!.href);
+
+  it("offers PinPics, Pin Trading Database and eBay sold prices, in that order", () => {
+    expect(links.map((link) => link.label)).toEqual(["PinPics", "Pin Trading Database", "eBay sold prices"]);
+  });
+  it("searches PinPics by the pin's name", () => {
+    expect(href("PinPics").origin + href("PinPics").pathname).toBe("https://pinpics.com/pins/");
+    expect(href("PinPics").searchParams.get("filter_name")).toBe("Stitch & Co #1");
+  });
+  it("searches Pin Trading Database by the pin's name", () => {
+    expect(href("Pin Trading Database").origin + href("Pin Trading Database").pathname).toBe("https://www.pintradingdb.com/pinList.php");
+    expect(href("Pin Trading Database").searchParams.get("txtSearch")).toBe("Stitch & Co #1");
+  });
+  it("shows only sold, completed eBay listings on ebay.ca, searching for the name as a Disney pin", () => {
+    const url = href("eBay sold prices");
+    expect(url.origin + url.pathname).toBe("https://www.ebay.ca/sch/i.html");
+    expect(url.searchParams.get("_nkw")).toBe("Stitch & Co #1 disney pin");
+    expect(url.searchParams.get("LH_Sold")).toBe("1");
+    expect(url.searchParams.get("LH_Complete")).toBe("1");
+  });
+  it("trims the name", () => {
+    expect(new URL(lookupLinks("  Dumbo ")[0]!.href).searchParams.get("filter_name")).toBe("Dumbo");
   });
 });

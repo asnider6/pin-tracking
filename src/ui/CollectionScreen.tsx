@@ -81,7 +81,7 @@ export const CollectionScreen = ({ pins, display, onDisplayCurrency, onOpen, onA
         <h1>My Pins</h1>
         <div className="bar-actions">
           <button type="button" onClick={onCurrency}>
-            Rate
+            CAD/USD rate
           </button>
           <button type="button" onClick={onBackup}>
             Backup
@@ -150,7 +150,14 @@ export const CollectionScreen = ({ pins, display, onDisplayCurrency, onOpen, onA
         </span>
       </p>
 
-      {emptyMessage !== null && <p className="empty">{emptyMessage}</p>}
+      {emptyMessage !== null && (
+        <div className="empty">
+          <p>{emptyMessage}</p>
+          {pins.length === 0 && (
+            <p>Tap + Add pin below. Only the name is required, and you can fill in the price, photo and the rest any time.</p>
+          )}
+        </div>
+      )}
       {emptyMessage === null && (
         <ul className="pin-list">
           {visible.map((pin) => (

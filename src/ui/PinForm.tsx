@@ -20,9 +20,10 @@ type Props = {
 const CONDITION_LABELS: Readonly<Record<Condition, string>> = { "": "Not recorded", mint: "Mint", good: "Good", flawed: "Flawed" };
 const MAKER_SUGGESTIONS = ["LoungeFly", "PALM"] as const;
 
-const Field = ({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) => (
+const Field = ({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: ReactNode }) => (
   <div className="field">
     <label htmlFor={id}>{label}</label>
+    {hint !== undefined && <small className="hint">{hint}</small>}
     {children}
     {error !== undefined && (
       <p className="error" role="alert">
@@ -97,6 +98,8 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
         </button>
       </header>
 
+      <p className="intro">Only the name is required. Fill in the rest now or come back to it later.</p>
+
       <div className="photo-row">
         <Thumb photo={draft.photo} owned={draft.isOwned} />
         <div className="field">
@@ -112,7 +115,7 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
       </div>
 
       <Field id="name" label="Name" error={errors.name}>
-        <input id="name" value={draft.name} onChange={(e) => set("name", e.target.value)} />
+        <input id="name" placeholder="e.g. Stitch with ice cream" value={draft.name} onChange={(e) => set("name", e.target.value)} />
       </Field>
 
       <div className="segmented" role="group" aria-label="Ownership">
@@ -124,13 +127,13 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
         </button>
       </div>
 
-      <Field id="price-paid" label="Price paid" error={errors.pricePaid}>
+      <Field id="price-paid" label="Price paid" hint="What you paid. Leave blank if you don't know." error={errors.pricePaid}>
         <div className="money-input">
           <input id="price-paid" inputMode="decimal" value={draft.pricePaid} onChange={(e) => set("pricePaid", e.target.value)} />
           <CurrencySelect label="Price paid currency" value={draft.pricePaidCurrency} onChange={(c) => set("pricePaidCurrency", c)} />
         </div>
       </Field>
-      <Field id="estimated-value" label="Estimated value" error={errors.estimatedValue}>
+      <Field id="estimated-value" label="Estimated value" hint="What you think it could sell for." error={errors.estimatedValue}>
         <div className="money-input">
           <input
             id="estimated-value"
@@ -147,18 +150,42 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
       </Field>
 
       <Field id="source" label="Where you got it">
-        <input id="source" value={draft.source} onChange={(e) => set("source", e.target.value)} />
+        <input
+          id="source"
+          placeholder="e.g. Disneyland, Pin Trader, a trade"
+          value={draft.source}
+          onChange={(e) => set("source", e.target.value)}
+        />
       </Field>
-      <Field id="category" label="Category">
-        <input id="category" list="category-options" value={draft.category} onChange={(e) => set("category", e.target.value)} />
+      <Field
+        id="category"
+        label="Category"
+        hint="A group you pick to sort and filter by, like Mystery, Park exclusive or Wishlist. Make up your own. Ones you've used show as suggestions."
+      >
+        <input
+          id="category"
+          list="category-options"
+          placeholder="e.g. Mystery, Park exclusive"
+          value={draft.category}
+          onChange={(e) => set("category", e.target.value)}
+        />
       </Field>
       <Suggestions id="category-options" values={facetValues(pins, "category")} />
       <Field id="notes" label="Notes">
-        <textarea id="notes" rows={3} value={draft.notes} onChange={(e) => set("notes", e.target.value)} />
+        <textarea
+          id="notes"
+          rows={3}
+          placeholder="Anything you want to remember about it"
+          value={draft.notes}
+          onChange={(e) => set("notes", e.target.value)}
+        />
       </Field>
 
       <details className="more">
-        <summary>More details</summary>
+        <summary>
+          <span>More details</span>
+          <small>Edition, characters, maker, series, condition, date and more</small>
+        </summary>
         <div className="more-grid">
           <Field id="edition" label="Edition">
             <select id="edition" value={draft.editionType} onChange={(e) => set("editionType", e.target.value as EditionType)}>

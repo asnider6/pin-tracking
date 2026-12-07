@@ -184,4 +184,20 @@ describe("PinForm", () => {
     await userEvent.click(save);
     expect(saved(onSave).photo).toBeInstanceOf(Blob);
   });
+
+  it("says that only the name is required", () => {
+    setup();
+    expect(screen.getByText(/Only the name is required/)).toBeTruthy();
+  });
+
+  it("explains what a category is, with examples she can type", () => {
+    setup();
+    expect(screen.getByText(/group you pick to sort and filter by/)).toBeTruthy();
+    expect((screen.getByLabelText("Category") as HTMLInputElement).placeholder).toMatch(/Mystery/);
+  });
+
+  it("says what is inside More details so it doesn't look like a footer", () => {
+    setup();
+    expect(screen.getByText(/Edition, characters, maker, series, condition/)).toBeTruthy();
+  });
 });

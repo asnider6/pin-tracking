@@ -113,6 +113,17 @@ describe("CollectionScreen", () => {
     expect(screen.getByText(/Add your first pin/)).toBeTruthy();
   });
 
+  it("tells her how to add a pin and that only the name is needed", () => {
+    render(<Harness list={[]} />);
+    expect(screen.getByText(/Tap \+ Add pin/)).toBeTruthy();
+    expect(screen.getByText(/only the name is required/i)).toBeTruthy();
+  });
+
+  it("labels the exchange rate button so it is clear what it does", () => {
+    render(<Harness />);
+    expect(screen.getByRole("button", { name: "CAD/USD rate" })).toBeTruthy();
+  });
+
   it("shows the backup reminder when given one", () => {
     render(
       <CollectionScreen

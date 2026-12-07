@@ -305,6 +305,9 @@ button {
   padding: 40px 16px;
   margin: 0;
 }
+.empty p {
+  margin: 0 0 8px;
+}
 
 @media (min-width: 768px) {
   .screen {
@@ -373,10 +376,49 @@ button {
 }
 .more summary {
   cursor: pointer;
-  font-weight: 600;
-  min-height: 44px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  position: relative;
+  padding-right: 40px;
+}
+.more summary::-webkit-details-marker {
+  display: none;
+}
+.more summary span {
+  font-weight: 600;
+}
+.more summary small {
+  color: var(--muted);
+}
+.more summary::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+.more[open] summary::after {
+  transform: translateY(-30%) rotate(-135deg);
+}
+.hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.intro {
+  margin: 0;
+  color: var(--muted);
 }
 .more-grid {
   display: flex;

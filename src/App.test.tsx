@@ -301,6 +301,20 @@ describe("App", () => {
     });
   });
 
+  it("shows stats that follow her pins", async () => {
+    const repo = await freshRepo();
+    await repo.putPins([newPin({ name: "Mickey" })]);
+    render(<App repo={repo} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Stats" }));
+    expect(screen.getByText("1 pin collected")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Collection" }));
+    await userEvent.click(screen.getByRole("button", { name: "+ Add pin" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Minnie");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Stats" }));
+    expect(screen.getByText("2 pins collected")).toBeTruthy();
+  });
+
   it("shows the tab bar on the lists but not on the form", async () => {
     const repo = await freshRepo();
     render(<App repo={repo} />);

@@ -7,6 +7,7 @@ import { CollectionScreen } from "./ui/CollectionScreen";
 import { backupNudge } from "./domain/backup";
 import { BackupScreen } from "./ui/BackupScreen";
 import { SetsScreen } from "./ui/SetsScreen";
+import { StatsScreen } from "./ui/StatsScreen";
 import { CurrencyScreen } from "./ui/CurrencyScreen";
 import { ErrorNotice } from "./ui/ErrorNotice";
 import { GotItSheet, type GotItDetails } from "./ui/GotItSheet";
@@ -156,6 +157,22 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
             setGotIt(wanted);
           }}
         />
+      );
+    }
+
+    if (tab === "stats") {
+      return (
+        <>
+          <StatsScreen
+            pins={collection.pins}
+            display={collection.display}
+            onDisplayCurrency={(currency) =>
+              void attempt(() => collection.setDisplayCurrency(currency), "Couldn't change the currency. Try again.")
+            }
+            onOpen={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
+          />
+          <TabBar active={tab} onChange={setTab} />
+        </>
       );
     }
 

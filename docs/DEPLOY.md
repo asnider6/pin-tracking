@@ -61,6 +61,7 @@ Run these on an actual iPhone and iPad. Record the date, device and iOS version,
 - [ ] Version 2.2.0: the List / Grid switch changes the layout and is remembered after closing the app; Wishlist cards show photos; **Got it!** opens the sheet above the keyboard and moves the pin to Collection.
 - [ ] Version 2.3.0: adding a pin with the name of one she already has shows "You already have this one" (or the wishlist note with **Mark as got it**) and still lets her save; editing a pin and the Duplicate button show no note.
 - [ ] Version 2.4.0: Delete asks "Delete “name”?"; after deleting, the Undo button shows for about 10 seconds above the tab bar and brings the pin back with its photo; after that it is gone.
+- [ ] Version 2.5.0: the Stats tab shows counts, spent and worth that match the Collection totals, and the CAD/USD switch there converts the figures.
 
 ### Results
 

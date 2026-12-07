@@ -966,3 +966,74 @@ button {
   border-color: var(--night);
   font-weight: 700;
 }
+
+/* Stats */
+.stat-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  font-weight: 600;
+}
+.stat-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.stat-section h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.stat-money {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+.stat-money strong {
+  font-family: var(--display, inherit);
+  font-size: 1.4rem;
+}
+.stat-pin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  min-height: 44px;
+  padding: 8px 14px;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+}
+.bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bars li {
+  display: grid;
+  grid-template-columns: minmax(80px, 30%) 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+.meter {
+  display: block;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #d8aa3e, var(--gold));
+}

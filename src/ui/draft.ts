@@ -20,12 +20,13 @@ export type Draft = {
   readonly condition: Condition;
   readonly series: string;
   readonly releaseYear: string;
+  readonly setSize: string;
   readonly manufacturer: string;
   readonly characters: readonly string[];
   readonly pendingCharacter: string;
 };
 
-export type FieldErrors = Partial<Record<"name" | "pricePaid" | "estimatedValue" | "releaseYear", string>>;
+export type FieldErrors = Partial<Record<"name" | "pricePaid" | "estimatedValue" | "releaseYear" | "setSize", string>>;
 export type DraftResult = { readonly ok: true; readonly pin: Pin } | { readonly ok: false; readonly errors: FieldErrors };
 
 const decimal = (cents: number): string => (cents / 100).toFixed(2);
@@ -48,6 +49,7 @@ export const toDraft = (pin: Pin | null, defaultCurrency: Currency): Draft => ({
   condition: pin?.condition ?? "",
   series: pin?.series ?? "",
   releaseYear: String(pin?.releaseYear ?? ""),
+  setSize: String(pin?.setSize ?? ""),
   manufacturer: pin?.manufacturer ?? "",
   characters: pin?.characters ?? [],
   pendingCharacter: "",
@@ -68,17 +70,27 @@ const parseYear = (text: string): number | null | undefined => {
   return /^\d{4}$/.test(trimmed) ? Number(trimmed) : undefined;
 };
 
+/** Blank is null (not recorded); a whole number from 1 to 999 is a number; anything else is undefined (invalid). */
+const parseSetSize = (text: string): number | null | undefined => {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  return /^\d{1,3}$/.test(trimmed) && Number(trimmed) >= 1 ? Number(trimmed) : undefined;
+};
+
 export const fromDraft = (draft: Draft, base: Pin, now: Date): DraftResult => {
   const paid = parseMoney(draft.pricePaid, draft.pricePaidCurrency);
   const estimated = parseMoney(draft.estimatedValue, draft.estimatedValueCurrency);
   const year = parseYear(draft.releaseYear);
+  const setSize = parseSetSize(draft.setSize);
   const errors: FieldErrors = {
     ...(draft.name.trim() === "" ? { name: "Enter a name." } : {}),
     ...(paid.ok ? {} : { pricePaid: "Enter an amount like 12.50." }),
     ...(estimated.ok ? {} : { estimatedValue: "Enter an amount like 12.50." }),
     ...(year === undefined ? { releaseYear: "Enter a four-digit year." } : {}),
+    ...(setSize === undefined ? { setSize: "Enter a whole number from 1 to 999." } : {}),
   };
-  if (Object.keys(errors).length > 0 || !paid.ok || !estimated.ok || year === undefined) return { ok: false, errors };
+  if (Object.keys(errors).length > 0 || !paid.ok || !estimated.ok || year === undefined || setSize === undefined)
+    return { ok: false, errors };
   return {
     ok: true,
     pin: {
@@ -98,6 +110,7 @@ export const fromDraft = (draft: Draft, base: Pin, now: Date): DraftResult => {
       condition: draft.condition,
       series: draft.series.trim(),
       releaseYear: year,
+      setSize,
       manufacturer: draft.manufacturer.trim(),
       characters: addCharacters(draft.characters, draft.pendingCharacter),
       updatedAt: now.toISOString(),

@@ -8,6 +8,7 @@ import { BackupScreen } from "./ui/BackupScreen";
 import { CurrencyScreen } from "./ui/CurrencyScreen";
 import { ErrorNotice } from "./ui/ErrorNotice";
 import { PinForm } from "./ui/PinForm";
+import { TabBar, type Tab } from "./ui/TabBar";
 import { WhatsNewScreen } from "./ui/WhatsNewScreen";
 import { useCollection } from "./ui/useCollection";
 
@@ -28,6 +29,7 @@ export const App = ({ repo }: { repo: Repo }) => {
   const [view, setView] = useState<View>({ name: "list" });
   const [problem, setProblem] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState(false);
+  const [tab, setTab] = useState<Tab>("collection");
   const go = (next: View) => {
     setProblem(null);
     setJustAdded(false);
@@ -106,25 +108,29 @@ export const App = ({ repo }: { repo: Repo }) => {
     }
 
     return (
-      <CollectionScreen
-        pins={collection.pins}
-        display={collection.display}
-        onDisplayCurrency={(currency) =>
-          void attempt(() => collection.setDisplayCurrency(currency), "Couldn't change the currency. Try again.")
-        }
-        onOpen={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
-        onAdd={() => go({ name: "form", pin: null, stored: false })}
-        onBackup={() => go({ name: "backup" })}
-        backupNudge={backupNudge(collection.pins, collection.lastExportedAt, new Date())}
-        onCurrency={() => go({ name: "currency" })}
-        onWhatsNew={() => {
-          void collection.markVersionSeen().catch(() => undefined);
-          go({ name: "whatsnew" });
-        }}
-        toast={justAdded ? "Added to your collection" : null}
-        version={APP_VERSION}
-        updateNote={collection.lastSeenVersion === APP_VERSION ? null : `Updated to version ${APP_VERSION}. See what's new`}
-      />
+      <>
+        <CollectionScreen
+          scope={tab === "wishlist" ? "want" : "own"}
+          pins={collection.pins}
+          display={collection.display}
+          onDisplayCurrency={(currency) =>
+            void attempt(() => collection.setDisplayCurrency(currency), "Couldn't change the currency. Try again.")
+          }
+          onOpen={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
+          onAdd={() => go({ name: "form", pin: null, stored: false })}
+          onBackup={() => go({ name: "backup" })}
+          backupNudge={backupNudge(collection.pins, collection.lastExportedAt, new Date())}
+          onCurrency={() => go({ name: "currency" })}
+          onWhatsNew={() => {
+            void collection.markVersionSeen().catch(() => undefined);
+            go({ name: "whatsnew" });
+          }}
+          toast={justAdded ? "Added to your collection" : null}
+          version={APP_VERSION}
+          updateNote={collection.lastSeenVersion === APP_VERSION ? null : `Updated to version ${APP_VERSION}. See what's new`}
+        />
+        <TabBar active={tab} onChange={setTab} />
+      </>
     );
   };
 

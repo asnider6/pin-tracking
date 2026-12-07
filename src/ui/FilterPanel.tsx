@@ -42,12 +42,6 @@ export const FilterPanel = ({ pins, filter, onChange }: Props) => (
     <summary>Filters</summary>
     <div className="filter-grid">
       <Select
-        label="Category"
-        value={filter.category}
-        options={same(facetValues(pins, "category"))}
-        onChange={(category) => onChange({ ...filter, category })}
-      />
-      <Select
         label="Maker"
         value={filter.manufacturer}
         options={same(facetValues(pins, "manufacturer"))}

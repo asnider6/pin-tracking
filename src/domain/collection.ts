@@ -3,8 +3,6 @@ import type { Currency, EditionType, Money, Pin } from "./pin";
 
 export type Filter = {
   readonly query: string;
-  readonly ownership: "all" | "own" | "want";
-  readonly category: string | null;
   readonly manufacturer: string | null;
   readonly series: string | null;
   readonly character: string | null;
@@ -14,8 +12,6 @@ export type Filter = {
 
 export const emptyFilter: Filter = {
   query: "",
-  ownership: "all",
-  category: null,
   manufacturer: null,
   series: null,
   character: null,
@@ -35,8 +31,6 @@ export const filterPins = (pins: readonly Pin[], filter: Filter): readonly Pin[]
   return pins.filter(
     (pin) =>
       (query === "" || searchText(pin).includes(query)) &&
-      (filter.ownership === "all" || pin.isOwned === (filter.ownership === "own")) &&
-      (filter.category === null || pin.category === filter.category) &&
       (filter.manufacturer === null || pin.manufacturer === filter.manufacturer) &&
       (filter.series === null || pin.series === filter.series) &&
       (filter.character === null || pin.characters.includes(filter.character)) &&
@@ -86,7 +80,7 @@ export const totals = (
 
 export const facetValues = (
   pins: readonly Pin[],
-  facet: "category" | "manufacturer" | "series" | "characters",
+  facet: "manufacturer" | "series" | "characters",
   seed: readonly string[] = [],
 ): readonly string[] => {
   const used = pins.flatMap((pin) => (facet === "characters" ? pin.characters : [pin[facet]]));

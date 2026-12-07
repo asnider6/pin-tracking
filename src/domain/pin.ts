@@ -24,6 +24,8 @@ export type Pin = {
   readonly releaseYear: number | null;
   readonly manufacturer: string;
   readonly characters: readonly string[];
+  /** How many pins are in the set this one belongs to (blank when not recorded). A set's size is the largest entered among its pins. */
+  readonly setSize: number | null;
 };
 
 /** A timestamp older than any real edit: rows with no usable updated_at get this so they never beat what is on the device. */
@@ -50,6 +52,7 @@ export const newPin = (partial: Partial<Pin> = {}, now: Date = new Date()): Pin 
   releaseYear: null,
   manufacturer: "",
   characters: [],
+  setSize: null,
   ...partial,
 });
 
@@ -64,3 +67,17 @@ export const duplicatePin = (pin: Pin, now: Date = new Date()): Pin => ({
   dateAcquired: "",
   forTrade: false,
 });
+
+/** True when any of the fields inside "More details" has a value, so the form can open that section by itself. */
+export const hasDetails = (pin: Pin | null): boolean =>
+  pin !== null &&
+  (pin.editionType !== "" ||
+    pin.editionDetail !== "" ||
+    pin.forTrade ||
+    pin.dateAcquired !== "" ||
+    pin.condition !== "" ||
+    pin.series !== "" ||
+    pin.setSize !== null ||
+    pin.releaseYear !== null ||
+    pin.manufacturer !== "" ||
+    pin.characters.length > 0);

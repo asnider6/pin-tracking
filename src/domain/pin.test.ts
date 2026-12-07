@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duplicatePin, newPin } from "./pin";
+import { duplicatePin, hasDetails, newPin } from "./pin";
 
 describe("newPin", () => {
   it("fills defaults and a unique id", () => {
@@ -46,5 +46,21 @@ describe("duplicatePin", () => {
     expect(copy.forTrade).toBe(false);
     expect(original.pricePaid).toEqual({ cents: 1500, currency: "USD" });
     expect(original.source).toBe("Magic Kingdom");
+  });
+});
+
+describe("setSize and hasDetails", () => {
+  it("has no set size by default and keeps it on a duplicate", () => {
+    expect(newPin().setSize).toBeNull();
+    expect(duplicatePin(newPin({ setSize: 5 })).setSize).toBe(5);
+  });
+  it("reports whether a pin has any of the More details fields filled in", () => {
+    expect(hasDetails(null)).toBe(false);
+    expect(hasDetails(newPin({ name: "A", notes: "n", source: "s" }))).toBe(false);
+    expect(hasDetails(newPin({ series: "X" }))).toBe(true);
+    expect(hasDetails(newPin({ setSize: 3 }))).toBe(true);
+    expect(hasDetails(newPin({ characters: ["Mickey"] }))).toBe(true);
+    expect(hasDetails(newPin({ forTrade: true }))).toBe(true);
+    expect(hasDetails(newPin({ condition: "mint" }))).toBe(true);
   });
 });

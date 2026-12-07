@@ -39,6 +39,14 @@ describe("repo", () => {
     expect(await (await repo.listPins())[0]?.photo?.text()).toBe("old");
   });
 
+  it("reads a pin saved before set size existed as having no set size", async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    const repo = await openRepo(name);
+    const { setSize: _setSize, ...old } = newPin({ name: "Old" });
+    await (await openDB(name)).put("pins", { ...old, photo: null });
+    expect((await repo.listPins())[0]?.setSize).toBeNull();
+  });
+
   it("replaces a pin that has the same id", async () => {
     const repo = await fresh();
     const pin = newPin({ name: "Before" });

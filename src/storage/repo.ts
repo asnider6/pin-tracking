@@ -13,7 +13,8 @@ export type Repo = {
 
 /** Photos are kept as plain bytes: Safari can fail to store Blob objects in IndexedDB. */
 type StoredPhoto = { readonly bytes: ArrayBuffer; readonly type: string };
-type StoredPin = Omit<Pin, "photo"> & { readonly photo: StoredPhoto | Blob | null };
+/** Pins saved by earlier versions have no setSize. */
+type StoredPin = Omit<Pin, "photo" | "setSize"> & { readonly setSize?: number | null; readonly photo: StoredPhoto | Blob | null };
 
 const toStored = async (pin: Pin): Promise<StoredPin> => ({
   ...pin,
@@ -23,6 +24,7 @@ const toStored = async (pin: Pin): Promise<StoredPin> => ({
 /** Reads both the bytes form and the Blob form earlier versions wrote. */
 const fromStored = (stored: StoredPin): Pin => ({
   ...stored,
+  setSize: stored.setSize ?? null,
   photo: stored.photo === null || stored.photo instanceof Blob ? stored.photo : new Blob([stored.photo.bytes], { type: stored.photo.type }),
 });
 

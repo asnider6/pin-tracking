@@ -8,6 +8,8 @@ import { Sparkle } from "./Sparkle";
 import { Thumb } from "./Thumb";
 
 type Props = {
+  /** Which pins this screen lists: the ones she owns (Collection) or the ones she wants (Wishlist). */
+  readonly scope: "own" | "want";
   readonly pins: readonly Pin[];
   readonly display: DisplayContext;
   readonly onDisplayCurrency: (currency: Currency) => void;
@@ -40,10 +42,8 @@ const collectionLine = (pins: readonly Pin[]): string => {
   return wanted > 0 ? `${collected}, ${wanted} on your wishlist` : collected;
 };
 
-const OWNERSHIP_LABELS = { all: "All", own: "Own", want: "Want" } as const;
-
-const emptyStateMessage = (total: number, shownCount: number): string | null => {
-  if (total === 0) return "Add your first pin to start your collection.";
+const emptyStateMessage = (scope: "own" | "want", total: number, shownCount: number): string | null => {
+  if (total === 0) return scope === "own" ? "Add your first pin to start your collection." : "Pins you want will show up here.";
   return shownCount === 0 ? "No pins match those filters." : null;
 };
 
@@ -63,7 +63,6 @@ const PinRow = ({ pin, display, onOpen }: { pin: Pin; display: DisplayContext; o
         <span className="pin-main">
           <strong>{pin.name}</strong>
           <span className="meta">
-            {pin.category !== "" && <span>{pin.category}</span>}
             <span>{pin.isOwned ? "Own" : "Want"}</span>
             {pin.forTrade && <span className="trade">For trade</span>}
           </span>
@@ -82,6 +81,7 @@ const PinRow = ({ pin, display, onOpen }: { pin: Pin; display: DisplayContext; o
 };
 
 export const CollectionScreen = ({
+  scope,
   pins,
   display,
   onDisplayCurrency,
@@ -98,12 +98,13 @@ export const CollectionScreen = ({
   const [filter, setFilter] = useState<Filter>(emptyFilter);
   const [sort, setSort] = useState<Sort>({ key: "dateAdded", direction: "desc" });
 
-  const visible = useMemo(() => sortPins(filterPins(pins, filter), sort, display), [pins, filter, sort, display]);
+  const scoped = useMemo(() => pins.filter((pin) => pin.isOwned === (scope === "own")), [pins, scope]);
+  const visible = useMemo(() => sortPins(filterPins(scoped, filter), sort, display), [scoped, filter, sort, display]);
   const sums = useMemo(() => totals(visible, display), [visible, display]);
-  const emptyMessage = emptyStateMessage(pins.length, visible.length);
+  const emptyMessage = emptyStateMessage(scope, scoped.length, visible.length);
 
   return (
-    <div className="screen">
+    <div className="screen has-tabs">
       <header className="bar hero">
         <div className="hero-title">
           <h1>My Pin Collection</h1>
@@ -138,18 +139,6 @@ export const CollectionScreen = ({
           onChange={(e) => setFilter({ ...filter, query: e.target.value })}
         />
         <div className="control-row">
-          <div className="segmented" role="group" aria-label="Show">
-            {(["all", "own", "want"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={filter.ownership === value}
-                onClick={() => setFilter({ ...filter, ownership: value })}
-              >
-                {OWNERSHIP_LABELS[value]}
-              </button>
-            ))}
-          </div>
           <div className="segmented" role="group" aria-label="Currency">
             {(["CAD", "USD"] as const).map((value) => (
               <button key={value} type="button" aria-pressed={display.currency === value} onClick={() => onDisplayCurrency(value)}>
@@ -158,7 +147,7 @@ export const CollectionScreen = ({
             ))}
           </div>
         </div>
-        <FilterPanel pins={pins} filter={filter} onChange={setFilter} />
+        <FilterPanel pins={scoped} filter={filter} onChange={setFilter} />
         <div className="sort">
           <label>
             <span>Sort</span>
@@ -192,7 +181,7 @@ export const CollectionScreen = ({
         <div className="empty">
           <Sparkle className="empty-spark" />
           <p>{emptyMessage}</p>
-          {pins.length === 0 && (
+          {scoped.length === 0 && scope === "own" && (
             <p>Tap + Add pin below. Only the name is required, and you can fill in the price, photo and the rest any time.</p>
           )}
         </div>

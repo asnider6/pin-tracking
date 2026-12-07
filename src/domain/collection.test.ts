@@ -38,18 +38,14 @@ describe("filterPins", () => {
     expect(find("palm")).toEqual(["Mickey 50th"]);
     expect(find("minnie")).toEqual(["Mickey 50th"]);
   });
-  it("filters by ownership", () => {
-    expect(names(filterPins(pins, { ...emptyFilter, ownership: "want" }))).toEqual(["Stitch Pirate"]);
-    expect(names(filterPins(pins, { ...emptyFilter, ownership: "own" }))).toEqual(["Mickey 50th", "Plain"]);
+  it("still finds a pin by its category text when searching", () => {
+    expect(names(filterPins(pins, { ...emptyFilter, query: "anniversary" }))).toContain("Plain");
   });
   it("filters by character, manufacturer, edition and for-trade", () => {
     expect(names(filterPins(pins, { ...emptyFilter, character: "Stitch" }))).toEqual(["Stitch Pirate"]);
     expect(names(filterPins(pins, { ...emptyFilter, manufacturer: "PALM" }))).toEqual(["Mickey 50th"]);
     expect(names(filterPins(pins, { ...emptyFilter, editionType: "limited" }))).toEqual(["Stitch Pirate"]);
     expect(names(filterPins(pins, { ...emptyFilter, forTradeOnly: true }))).toEqual(["Stitch Pirate"]);
-  });
-  it("filters by category, exactly", () => {
-    expect(names(filterPins(pins, { ...emptyFilter, category: "Anniversary" }))).toEqual(["Mickey 50th"]);
   });
 });
 
@@ -77,7 +73,10 @@ describe("totals", () => {
 
 describe("facetValues", () => {
   it("dedupes case-insensitively and drops blanks", () => {
-    expect(facetValues(pins, "category")).toEqual(["Anniversary"]);
+    expect(facetValues([...pins, newPin({ manufacturer: "palm" }), newPin({ manufacturer: " " })], "manufacturer")).toEqual([
+      "LoungeFly",
+      "PALM",
+    ]);
   });
   it("includes seed values and used values", () => {
     expect(facetValues(pins, "manufacturer", ["LoungeFly", "PALM", "Other"])).toEqual(["LoungeFly", "Other", "PALM"]);

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#2a3280"/><stop offset="1" stop-color="#14173a"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dd8c"/><stop offset="0.6" stop-color="#e8c15a"/><stop offset="1" stop-color="#d8aa3e"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <g transform="translate(112.63999999999999 112.63999999999999) scale(11.946666666666667)"><path d="M12 0c.9 6.4 3.6 10.1 12 12-8.4 1.9-11.1 5.6-12 12-.9-6.4-3.6-10.1-12-12C8.4 10.1 11.1 6.4 12 0z" fill="url(#gold)"/></g>
+  <g transform="translate(311.05024 96.58367999999999) scale(3.3450666666666673)"><path d="M12 0c.9 6.4 3.6 10.1 12 12-8.4 1.9-11.1 5.6-12 12-.9-6.4-3.6-10.1-12-12C8.4 10.1 11.1 6.4 12 0z" fill="#f6dd8c" opacity="0.85"/></g>
+</svg>

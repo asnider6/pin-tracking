@@ -21,6 +21,7 @@ const tricky = newPin({
   dateAcquired: "2026-01-02",
   manufacturer: "PALM",
   series: "Fairy Tale Moments",
+  setSize: 5,
   isOwned: false,
   notes: "line1\nline2",
 });
@@ -36,7 +37,7 @@ describe("toCSV / fromCSV", () => {
   it("writes amounts as plain decimals with their own currency columns", () => {
     const lines = toCSV([tricky], noPhoto).split("\n");
     expect(lines[0]).toBe(
-      "id,name,owned,price_paid,price_paid_currency,estimated_value,estimated_value_currency,source,category,notes,date_added,updated_at,edition_type,edition_detail,for_trade,date_acquired,condition,series,release_year,manufacturer,characters,photo",
+      "id,name,owned,price_paid,price_paid_currency,estimated_value,estimated_value_currency,source,category,notes,date_added,updated_at,edition_type,edition_detail,for_trade,date_acquired,condition,series,release_year,manufacturer,characters,set_size,photo",
     );
     expect(toCSV([tricky], noPhoto)).toContain(",15.50,USD,40.00,CAD,");
     expect(toCSV([tricky], noPhoto)).toContain("Mickey;Minnie");
@@ -132,5 +133,18 @@ describe("toCSV / fromCSV", () => {
     const { rows } = fromCSV("id,name,updated_at,date_added\na,A,2026-12-04T10:00:00Z,nonsense\nb,B,,\n");
     expect(rows[0]).toMatchObject({ updatedAt: "2026-12-04T10:00:00.000Z", dateAdded: "" });
     expect(rows[1]).toMatchObject({ updatedAt: "", dateAdded: "" });
+  });
+});
+
+describe("set_size column", () => {
+  it("reads a backup that has no set_size column as not recorded", () => {
+    const { rows, errors } = fromCSV("name,series\nStitch,Pirates\n");
+    expect(errors).toEqual([]);
+    expect(rows[0]?.setSize).toBeNull();
+  });
+  it.each(["abc", "0", "1000", "2.5"])("skips a row whose set_size is %s", (bad) => {
+    const { rows, errors } = fromCSV(`name,set_size\nStitch,${bad}\n`);
+    expect(rows).toEqual([]);
+    expect(errors[0]).toMatch(/set_size/);
   });
 });

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { facetValues } from "../domain/collection";
-import { duplicatePin, newPin, type Condition, type Currency, type EditionType, type Pin } from "../domain/pin";
+import { duplicatePin, hasDetails, newPin, type Condition, type Currency, type EditionType, type Pin } from "../domain/pin";
 import { downscalePhoto } from "../storage/photo";
 import { addCharacters, fromDraft, toDraft, type Draft, type FieldErrors } from "./draft";
 import { EDITION_LABELS } from "./FilterPanel";
@@ -19,17 +19,6 @@ type Props = {
 
 const CONDITION_LABELS: Readonly<Record<Condition, string>> = { "": "Not recorded", mint: "Mint", good: "Good", flawed: "Flawed" };
 const MAKER_SUGGESTIONS = ["LoungeFly", "PALM"] as const;
-/** Only suggestions: she can type any category. They avoid overlapping the Edition field. */
-const CATEGORY_SUGGESTIONS = [
-  "Mystery",
-  "Park exclusive",
-  "Hidden Mickey",
-  "Anniversary",
-  "Event",
-  "Cast member",
-  "Starter set",
-  "Trader",
-] as const;
 
 const Field = ({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: ReactNode }) => (
   <div className="field">
@@ -66,6 +55,7 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
   const [photoMessage, setPhotoMessage] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(() => hasDetails(initial));
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
@@ -170,20 +160,6 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
           onChange={(e) => set("source", e.target.value)}
         />
       </Field>
-      <Field
-        id="category"
-        label="Category"
-        hint="A group you pick to sort and filter by, like Mystery, Park exclusive or Wishlist. Make up your own. Ones you've used show as suggestions."
-      >
-        <input
-          id="category"
-          list="category-options"
-          placeholder="e.g. Mystery, Park exclusive"
-          value={draft.category}
-          onChange={(e) => set("category", e.target.value)}
-        />
-      </Field>
-      <Suggestions id="category-options" values={facetValues(pins, "category", CATEGORY_SUGGESTIONS)} />
       <Field id="notes" label="Notes" hint="Anything else worth remembering, like the story behind it or who you traded with.">
         <textarea
           id="notes"
@@ -194,7 +170,7 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
         />
       </Field>
 
-      <details className="more">
+      <details className="more" open={detailsOpen} onToggle={(e) => setDetailsOpen(e.currentTarget.open)}>
         <summary>
           <span>More details</span>
           <small>Edition, characters, maker, series, condition, date and more</small>
@@ -244,6 +220,20 @@ export const PinForm = ({ initial, pins, defaultCurrency, onCurrencyUsed, onSave
             <input id="series" list="series-options" value={draft.series} onChange={(e) => set("series", e.target.value)} />
           </Field>
           <Suggestions id="series-options" values={facetValues(pins, "series")} />
+          <Field
+            id="set-size"
+            label="Set size"
+            hint="How many pins are in the set, like 5. Disney usually prints this on the box."
+            error={errors.setSize}
+          >
+            <input
+              id="set-size"
+              inputMode="numeric"
+              placeholder="e.g. 5"
+              value={draft.setSize}
+              onChange={(e) => set("setSize", e.target.value)}
+            />
+          </Field>
           <Field id="release-year" label="Release year" hint="The year it came out, like 2024." error={errors.releaseYear}>
             <input id="release-year" inputMode="numeric" value={draft.releaseYear} onChange={(e) => set("releaseYear", e.target.value)} />
           </Field>

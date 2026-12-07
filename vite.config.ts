@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["apple-touch-icon.png"],
       manifest: {
-        name: "Pin Ledger",
-        short_name: "Pin Ledger",
+        name: "My Pins",
+        short_name: "My Pins",
         description: "A personal ledger for a Disney pin collection.",
         display: "standalone",
         start_url: "/",

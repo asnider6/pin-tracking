@@ -89,10 +89,9 @@ describe("PinForm", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("suggests existing categories and makers", () => {
+  it("suggests existing and ready-made makers", () => {
     setup();
     const option = (listId: string, value: string) => document.querySelector(`datalist#${listId} option[value="${value}"]`);
-    expect(option("category-options", "Anniversary")).not.toBeNull();
     expect(option("maker-options", "PALM")).not.toBeNull();
     expect(option("maker-options", "LoungeFly")).not.toBeNull();
   });
@@ -190,12 +189,6 @@ describe("PinForm", () => {
     expect(screen.getByText(/Only the name is required/)).toBeTruthy();
   });
 
-  it("explains what a category is, with examples she can type", () => {
-    setup();
-    expect(screen.getByText(/group you pick to sort and filter by/)).toBeTruthy();
-    expect((screen.getByLabelText("Category") as HTMLInputElement).placeholder).toMatch(/Mystery/);
-  });
-
   it("says what is inside More details so it doesn't look like a footer", () => {
     setup();
     expect(screen.getByText(/Edition, characters, maker, series, condition/)).toBeTruthy();
@@ -209,7 +202,6 @@ describe("PinForm", () => {
       "Price paid",
       "Estimated value",
       "Where you got it",
-      "Category",
       "Notes",
       "Edition",
       "Edition detail",
@@ -217,6 +209,7 @@ describe("PinForm", () => {
       "Date acquired",
       "Condition",
       "Series",
+      "Set size",
       "Release year",
       "Maker",
       "Characters",
@@ -229,10 +222,48 @@ describe("PinForm", () => {
     expect(screen.getByText(/Own means it's in your collection/)).toBeTruthy();
   });
 
-  it("suggests ready-made categories she can pick or ignore", () => {
+  it("no longer asks for a category", () => {
     setup();
-    const options = Array.from(document.querySelectorAll("#category-options option")).map((o) => (o as HTMLOptionElement).value);
-    expect(options).toEqual(expect.arrayContaining(["Mystery", "Park exclusive", "Hidden Mickey"]));
-    expect(options).toContain("Anniversary");
+    expect(screen.queryByLabelText("Category")).toBeNull();
+    expect(document.querySelector("#category-options")).toBeNull();
+  });
+
+  it("keeps a category that was already typed when the pin is edited and saved", async () => {
+    const { onSave } = setup(newPin({ name: "Mystery pin", category: "Mystery" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(saved(onSave).category).toBe("Mystery");
+  });
+
+  it("saves a set size and rejects one that is not a whole number", async () => {
+    const { onSave } = setup();
+    await userEvent.type(screen.getByLabelText("Name"), "Ghost");
+    await userEvent.type(screen.getByLabelText("Set size"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Enter a whole number from 1 to 999.")).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
+    await userEvent.clear(screen.getByLabelText("Set size"));
+    await userEvent.type(screen.getByLabelText("Set size"), "5");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(saved(onSave).setSize).toBe(5);
+  });
+
+  describe("More details", () => {
+    const isOpen = () => (document.querySelector("details.more") as HTMLDetailsElement).open;
+    it("is closed for a new pin and for a pin with no details", () => {
+      setup();
+      expect(isOpen()).toBe(false);
+      cleanup();
+      setup(newPin({ name: "Plain", notes: "just a note" }));
+      expect(isOpen()).toBe(false);
+    });
+    it("opens by itself when the pin already has details", () => {
+      setup(newPin({ name: "Detailed", series: "Haunted Mansion" }));
+      expect(isOpen()).toBe(true);
+    });
+    it("can still be toggled by hand", async () => {
+      setup(newPin({ name: "Detailed", series: "Haunted Mansion" }));
+      await userEvent.click(screen.getByText("More details"));
+      expect(isOpen()).toBe(false);
+    });
   });
 });

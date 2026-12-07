@@ -3,6 +3,17 @@ export type ChangelogEntry = { readonly version: string; readonly date: string; 
 /** Newest first. Written for the person using the app, not for developers. A test keeps the top entry in step with package.json. */
 export const changelog: readonly ChangelogEntry[] = [
   {
+    version: "2.0.0",
+    date: "2026-12-07",
+    changes: [
+      "Tabs along the bottom: Collection and Wishlist. Your wishlist has its own page now.",
+      "New Set size field under More details, for how many pins are in a set.",
+      "More details opens by itself when a pin already has details in it.",
+      "The Category field is gone. Anything you already typed there is kept safe.",
+      "A new name, My Pins, and a new icon. To see the new icon on your Home Screen, tap Backup first, then remove the app and add it again. Your Home Screen app works fine if you leave it as it is.",
+    ],
+  },
+  {
     version: "1.3.0",
     date: "2026-12-07",
     changes: ["A gentle reminder to back up your collection if it has been more than a month."],

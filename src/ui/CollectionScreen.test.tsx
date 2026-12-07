@@ -20,22 +20,24 @@ const mickey = newPin({
 });
 const stitch = newPin({
   name: "Stitch Pirate",
-  isOwned: false,
   manufacturer: "LoungeFly",
   characters: ["Stitch"],
   forTrade: true,
   pricePaid: { cents: 2000, currency: "CAD" },
 });
-const pins: readonly Pin[] = [mickey, stitch];
+const ariel = newPin({ name: "Ariel Wish", isOwned: false, pricePaid: { cents: 3000, currency: "CAD" } });
+const pins: readonly Pin[] = [mickey, stitch, ariel];
 
 const Harness = ({
   list = pins,
+  scope = "own",
   onOpen = () => {},
   onWhatsNew = () => {},
   updateNote = null,
   toast = null,
 }: {
   list?: readonly Pin[];
+  scope?: "own" | "want";
   onOpen?: (id: string) => void;
   onWhatsNew?: () => void;
   updateNote?: string | null;
@@ -46,6 +48,7 @@ const Harness = ({
   return (
     <CollectionScreen
       pins={list}
+      scope={scope}
       display={display}
       onDisplayCurrency={setCurrency}
       onOpen={onOpen}
@@ -65,11 +68,30 @@ const row = (name: string) => screen.getByText(name).closest("li") as HTMLElemen
 describe("CollectionScreen", () => {
   it("shows each pin with its category, ownership and amounts in the display currency", () => {
     render(<Harness />);
-    expect(within(row("Mickey 50th")).getByText("Anniversary")).toBeTruthy();
     expect(within(row("Mickey 50th")).getByText(/Own/)).toBeTruthy();
     expect(within(row("Mickey 50th")).getByText(/\$15\.00/)).toBeTruthy();
     expect(within(row("Mickey 50th")).getByText(/\$40\.00/)).toBeTruthy();
-    expect(within(row("Stitch Pirate")).getByText(/Want/)).toBeTruthy();
+    expect(within(row("Stitch Pirate")).getByText(/Own/)).toBeTruthy();
+  });
+
+  it("shows no category on a row", () => {
+    render(<Harness />);
+    expect(within(row("Mickey 50th")).queryByText("Anniversary")).toBeNull();
+  });
+
+  it("lists only owned pins on the collection and only wanted pins on the wishlist", () => {
+    render(<Harness />);
+    expect(screen.queryByText("Ariel Wish")).toBeNull();
+    cleanup();
+    render(<Harness scope="want" />);
+    expect(screen.getByText("Ariel Wish")).toBeTruthy();
+    expect(screen.queryByText("Mickey 50th")).toBeNull();
+    expect(within(row("Ariel Wish")).getByText(/Want/)).toBeTruthy();
+  });
+
+  it("no longer has an Own / Want switch", () => {
+    render(<Harness />);
+    expect(screen.queryByRole("group", { name: "Show" })).toBeNull();
   });
 
   it("notes the original amount only when it was entered in the other currency", () => {
@@ -84,13 +106,6 @@ describe("CollectionScreen", () => {
     expect(within(row("Mickey 50th")).getByText(/US\$10\.00/)).toBeTruthy();
     expect(within(row("Mickey 50th")).getByText(/US\$26\.67/)).toBeTruthy();
     expect(screen.getByTestId("totals").textContent).toContain("US$");
-  });
-
-  it("filters by Own / Want", async () => {
-    render(<Harness />);
-    await userEvent.click(screen.getByRole("button", { name: "Want" }));
-    expect(screen.queryByText("Mickey 50th")).toBeNull();
-    expect(screen.getByText("Stitch Pirate")).toBeTruthy();
   });
 
   it("narrows rows as you search", async () => {
@@ -113,8 +128,9 @@ describe("CollectionScreen", () => {
   it("totals only the visible pins", async () => {
     render(<Harness />);
     expect(screen.getByTestId("totals").textContent).toContain("$35.00");
-    await userEvent.click(screen.getByRole("button", { name: "Want" }));
-    expect(screen.getByTestId("totals").textContent).toContain("$20.00");
+    await userEvent.type(screen.getByRole("searchbox"), "mickey");
+    expect(screen.getByTestId("totals").textContent).toContain("$15.00");
+    expect(screen.getByTestId("totals").textContent).not.toContain("$35.00");
   });
 
   it("opens a pin when its row is tapped", async () => {
@@ -127,6 +143,11 @@ describe("CollectionScreen", () => {
   it("invites her to add the first pin when the collection is empty", () => {
     render(<Harness list={[]} />);
     expect(screen.getByText(/Add your first pin/)).toBeTruthy();
+  });
+
+  it("explains the wishlist when it is empty", () => {
+    render(<Harness list={[mickey]} scope="want" />);
+    expect(screen.getByText(/Pins you want will show up here/)).toBeTruthy();
   });
 
   it("tells her how to add a pin and that only the name is needed", () => {
@@ -158,7 +179,7 @@ describe("CollectionScreen", () => {
   it("greets her with a friendly title and a warm line about her collection", () => {
     render(<Harness />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("My Pin Collection");
-    expect(screen.getByText("1 pin collected, 1 on your wishlist")).toBeTruthy();
+    expect(screen.getByText("2 pins collected, 1 on your wishlist")).toBeTruthy();
   });
 
   it("invites her to begin when there are no pins yet", () => {
@@ -174,6 +195,7 @@ describe("CollectionScreen", () => {
   it("shows the backup reminder when given one", () => {
     render(
       <CollectionScreen
+        scope="own"
         pins={pins}
         display={{ currency: "CAD", rate }}
         onDisplayCurrency={() => {}}

@@ -66,6 +66,27 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
+  it("splits owned pins and wanted pins between the Collection and Wishlist tabs", async () => {
+    const repo = await freshRepo();
+    await repo.putPins([newPin({ name: "Mickey" }), newPin({ name: "Ariel", isOwned: false })]);
+    render(<App repo={repo} />);
+    expect(await screen.findByText("Mickey")).toBeTruthy();
+    expect(screen.queryByText("Ariel")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Wishlist" }));
+    expect(screen.getByText("Ariel")).toBeTruthy();
+    expect(screen.queryByText("Mickey")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Collection" }));
+    expect(screen.getByText("Mickey")).toBeTruthy();
+  });
+
+  it("shows the tab bar on the lists but not on the form", async () => {
+    const repo = await freshRepo();
+    render(<App repo={repo} />);
+    expect(await screen.findByRole("navigation")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "+ Add pin" }));
+    expect(screen.queryByRole("navigation")).toBeNull();
+  });
+
   it("reminds her to back up when the last backup is over a month old", async () => {
     const repo = await freshRepo();
     await repo.putPins([newPin({ name: "Stitch" }, new Date("2020-01-01T00:00:00Z"))]);

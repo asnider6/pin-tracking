@@ -25,6 +25,7 @@ const COLUMNS = [
   "release_year",
   "manufacturer",
   "characters",
+  "set_size",
   "photo",
 ] as const;
 
@@ -58,6 +59,7 @@ export const toCSV = (pins: readonly Pin[], photoFileFor: (pin: Pin) => string):
     pin.releaseYear === null ? "" : String(pin.releaseYear),
     pin.manufacturer,
     pin.characters.map((name) => name.replaceAll(";", "")).join(";"),
+    pin.setSize === null ? "" : String(pin.setSize),
     photoFileFor(pin),
   ];
   return [COLUMNS, ...pins.map(cells)].map((row) => row.map(escapeCell).join(",")).join("\n") + "\n";
@@ -120,6 +122,13 @@ const parseYear = (text: string): number | null | undefined => {
   return /^\d{4}$/.test(t) ? Number(t) : undefined;
 };
 
+/** Blank is null (not recorded); a whole number from 1 to 999 is a number; anything else is undefined (invalid). */
+const parseSetSize = (text: string): number | null | undefined => {
+  const t = text.trim();
+  if (t === "") return null;
+  return /^\d{1,3}$/.test(t) && Number(t) >= 1 ? Number(t) : undefined;
+};
+
 /** A readable date/time becomes ISO text; blank or unreadable becomes "" so it can never win a merge by accident. */
 const normalizeTimestamp = (text: string): string => {
   const time = text.trim() === "" ? Number.NaN : Date.parse(text.trim());
@@ -158,6 +167,7 @@ const toRow = (cell: (column: string) => string, rowNumber: number): RowResult =
   const owned = parseBool(cell("owned"), true);
   const forTrade = parseBool(cell("for_trade"), false);
   const year = parseYear(cell("release_year"));
+  const setSize = parseSetSize(cell("set_size"));
   const problems = [
     cell("name").trim() === "" ? "name is blank" : null,
     paid.ok ? null : `price_paid "${cell("price_paid")}" is not an amount`,
@@ -165,8 +175,17 @@ const toRow = (cell: (column: string) => string, rowNumber: number): RowResult =
     owned === null ? `owned "${cell("owned")}" is not yes or no` : null,
     forTrade === null ? `for_trade "${cell("for_trade")}" is not yes or no` : null,
     year === undefined ? `release_year "${cell("release_year")}" is not a year` : null,
+    setSize === undefined ? `set_size "${cell("set_size")}" is not a whole number from 1 to 999` : null,
   ].filter((problem): problem is string => problem !== null);
-  if (problems.length > 0 || !paid.ok || !estimated.ok || owned === null || forTrade === null || year === undefined) {
+  if (
+    problems.length > 0 ||
+    !paid.ok ||
+    !estimated.ok ||
+    owned === null ||
+    forTrade === null ||
+    year === undefined ||
+    setSize === undefined
+  ) {
     return { ok: false, error: `Skipped row ${rowNumber}: ${problems.join("; ")}` };
   }
   return {
@@ -194,6 +213,7 @@ const toRow = (cell: (column: string) => string, rowNumber: number): RowResult =
         .split(";")
         .map((name) => name.trim())
         .filter((name) => name !== ""),
+      setSize,
       photoFile: cell("photo").trim(),
     },
   };

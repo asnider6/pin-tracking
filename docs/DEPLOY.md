@@ -33,6 +33,10 @@ HTTPS is required for the offline app and storage features, and both options giv
 
 Use Safari, not another browser, and open it from the Home Screen icon afterwards. Her data lives in that installed app, separately from any Safari tab.
 
+### Updating the Home Screen icon and name (version 2.0.0)
+
+iPhone only reads an app's icon and name when it is added to the Home Screen, so an existing Home Screen app keeps the old Pin Ledger icon and name. The app works fine that way. To get the new My Pins icon she has to remove the app and add it again, and **removing a Home Screen app on iPhone deletes that app's stored pins**. So first tap **Backup**, then **Export backup**, and save the file to Files. After adding the app again, open **Backup** and **Load a backup** to put everything back.
+
 Data stays on each device. To move pins between her phone and iPad (or to back up), use **Backup**, then **Export backup**, and **Load a backup** on the other device.
 
 ## Real-device checklist
@@ -49,6 +53,9 @@ Run these on an actual iPhone and iPad. Record the date, device and iOS version,
 - [ ] On the other device, **Load a backup** shows the preview, Apply adds the pins, and totals match the first device. Loading the same file again shows 0 added.
 - [ ] Open `pins.csv` from the export in Numbers or Excel: all columns are readable, characters are separated by `;`, and amounts show their currency.
 - [ ] Dark mode (Settings, Display) looks right.
+- [ ] Version 2.0.0: the Collection and Wishlist tabs sit above the home indicator and don't hide the **+ Add pin** button; each shows only its own pins.
+- [ ] Version 2.0.0: a pin with a series opens the form with More details already open; a new pin has it closed. Set size saves and shows again on edit.
+- [ ] Version 2.0.0: after removing and re-adding the app (with a backup first), the new My Pins icon and name appear and the backup restores every pin and photo.
 
 ### Results
 

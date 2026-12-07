@@ -326,3 +326,119 @@ button {
     border-color: var(--action);
   }
 }
+
+/* Pin form */
+.form {
+  gap: 14px;
+}
+.form .field label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.form input:not([type="checkbox"]):not([type="file"]),
+.form select,
+.form textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.form textarea {
+  min-height: 88px;
+}
+.photo-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.photo-row .field {
+  flex: 1;
+}
+.money-input {
+  display: grid;
+  grid-template-columns: 1fr 96px;
+  gap: 8px;
+}
+.error {
+  color: #b3261e;
+  margin: 0;
+  font-size: 0.9rem;
+}
+@media (prefers-color-scheme: dark) {
+  .error {
+    color: #ff8a80;
+  }
+}
+.more summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.more-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 6px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--rim);
+  border-radius: 99px;
+}
+.chips button {
+  border: 0;
+  background: transparent;
+  min-width: 32px;
+  min-height: 32px;
+  font-size: 1.1rem;
+}
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+  background: var(--paper);
+}
+.form-actions button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+}
+.form-actions .primary {
+  background: var(--action);
+  color: var(--action-ink);
+  border-color: var(--action);
+  font-weight: 700;
+  flex: 1;
+}
+.form-actions .danger {
+  color: #b3261e;
+  border-color: #b3261e;
+  margin-left: auto;
+}
+.form .bar button {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  min-height: 44px;
+  padding: 0 16px;
+}

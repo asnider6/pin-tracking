@@ -42,4 +42,15 @@ describe("useCollection", () => {
     expect(result.current.display.currency).toBe("USD");
     expect(await repo.getMeta("displayCurrency")).toBe("USD");
   });
+
+  it("remembers the currency she last entered an amount in", async () => {
+    const repo = await fresh();
+    await repo.setMeta("lastEntryCurrency", "USD");
+    const { result } = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.lastEntryCurrency).toBe("USD");
+    await act(() => result.current.setLastEntryCurrency("CAD"));
+    expect(result.current.lastEntryCurrency).toBe("CAD");
+    expect(await repo.getMeta("lastEntryCurrency")).toBe("CAD");
+  });
 });

@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
+import { duplicatePin, newPin, type Currency, type Pin } from "../domain/pin";
+import { PinForm } from "./PinForm";
+
+vi.mock("../storage/photo", () => ({
+  downscalePhoto: vi.fn(async (file: Blob) => (file.type === "image/heic" ? null : new Blob(["small"], { type: "image/jpeg" }))),
+}));
+
+afterEach(cleanup);
+
+const setup = (initial: Pin | null = null, extra: Partial<Parameters<typeof PinForm>[0]> = {}) => {
+  const onSave = vi.fn<(pin: Pin) => void>();
+  const onCurrencyUsed = vi.fn<(currency: Currency) => void>();
+  const onCancel = vi.fn();
+  render(
+    <PinForm
+      initial={initial}
+      pins={[newPin({ name: "Old", category: "Anniversary", manufacturer: "PALM" })]}
+      defaultCurrency="CAD"
+      onCurrencyUsed={onCurrencyUsed}
+      onSave={onSave}
+      onCancel={onCancel}
+      {...extra}
+    />,
+  );
+  return { onSave, onCurrencyUsed, onCancel };
+};
+const saved = (onSave: Mock<(pin: Pin) => void>): Pin => onSave.mock.calls[0]![0];
+
+describe("PinForm", () => {
+  it("saves a new pin with parsed cents in the default currency", async () => {
+    const { onSave } = setup();
+    await userEvent.type(screen.getByLabelText("Name"), "Stitch");
+    await userEvent.type(screen.getByLabelText("Price paid"), "15");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(saved(onSave)).toMatchObject({
+      name: "Stitch",
+      pricePaid: { cents: 1500, currency: "CAD" },
+      estimatedValue: null,
+      isOwned: true,
+    });
+  });
+
+  it("starts each currency at the default and saves USD when switched", async () => {
+    const { onSave, onCurrencyUsed } = setup(null, { defaultCurrency: "USD" });
+    expect((screen.getByLabelText("Price paid currency") as HTMLSelectElement).value).toBe("USD");
+    await userEvent.type(screen.getByLabelText("Name"), "Mickey");
+    await userEvent.selectOptions(screen.getByLabelText("Estimated value currency"), "CAD");
+    await userEvent.type(screen.getByLabelText("Price paid"), "12.50");
+    await userEvent.type(screen.getByLabelText("Estimated value"), "40");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(saved(onSave)).toMatchObject({ pricePaid: { cents: 1250, currency: "USD" }, estimatedValue: { cents: 4000, currency: "CAD" } });
+    expect(onCurrencyUsed).toHaveBeenCalledWith("USD");
+  });
+
+  it("keeps id and date added when editing, and bumps updatedAt", async () => {
+    const original = newPin({ name: "Before" }, new Date("2026-01-01T00:00:00Z"));
+    const { onSave } = setup(original);
+    await userEvent.clear(screen.getByLabelText("Name"));
+    await userEvent.type(screen.getByLabelText("Name"), "After");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const result = saved(onSave);
+    expect(result).toMatchObject({ id: original.id, dateAdded: original.dateAdded, name: "After" });
+    expect(result.updatedAt > original.updatedAt).toBe(true);
+  });
+
+  it("shows an inline error for a bad price and does not save", async () => {
+    const { onSave } = setup();
+    await userEvent.type(screen.getByLabelText("Name"), "Stitch");
+    await userEvent.type(screen.getByLabelText("Price paid"), "lots");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText(/amount like 12\.50/)).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("requires a name", async () => {
+    const { onSave } = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Enter a name.")).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("suggests existing categories and makers", () => {
+    setup();
+    const option = (listId: string, value: string) => document.querySelector(`datalist#${listId} option[value="${value}"]`);
+    expect(option("category-options", "Anniversary")).not.toBeNull();
+    expect(option("maker-options", "PALM")).not.toBeNull();
+    expect(option("maker-options", "LoungeFly")).not.toBeNull();
+  });
+
+  it("collects characters as tags and never keeps a semicolon", async () => {
+    const { onSave } = setup();
+    await userEvent.type(screen.getByLabelText("Name"), "Pair");
+    await userEvent.type(screen.getByLabelText("Characters"), "Mickey{Enter}Minnie{Enter}a;b{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const { characters } = saved(onSave);
+    expect(characters).toEqual(["Mickey", "Minnie", "a", "b"]);
+    expect(characters.some((c) => c.includes(";"))).toBe(false);
+  });
+
+  it("keeps the more-details section collapsed by default and saves its fields", async () => {
+    const { onSave } = setup();
+    expect((document.querySelector("details.more") as HTMLDetailsElement).open).toBe(false);
+    await userEvent.type(screen.getByLabelText("Name"), "Detailed");
+    await userEvent.selectOptions(screen.getByLabelText("Edition"), "limited");
+    await userEvent.type(screen.getByLabelText("Edition detail"), "LE 500, #123");
+    await userEvent.click(screen.getByLabelText("For trade"));
+    await userEvent.type(screen.getByLabelText("Date acquired"), "2026-05-04");
+    await userEvent.selectOptions(screen.getByLabelText("Condition"), "mint");
+    await userEvent.type(screen.getByLabelText("Series"), "Fairy Tale Moments");
+    await userEvent.type(screen.getByLabelText("Release year"), "2021");
+    await userEvent.type(screen.getByLabelText("Maker"), "LoungeFly");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(saved(onSave)).toMatchObject({
+      editionType: "limited",
+      editionDetail: "LE 500, #123",
+      forTrade: true,
+      dateAcquired: "2026-05-04",
+      condition: "mint",
+      series: "Fairy Tale Moments",
+      releaseYear: 2021,
+      manufacturer: "LoungeFly",
+    });
+  });
+
+  it("attaches a downscaled photo, and keeps the pin saveable when a photo can't be read", async () => {
+    const { onSave } = setup();
+    await userEvent.type(screen.getByLabelText("Name"), "Snap");
+    await userEvent.upload(screen.getByLabelText("Photo"), new File(["raw"], "a.jpg", { type: "image/jpeg" }));
+    await screen.findByText("Photo added");
+    await userEvent.upload(screen.getByLabelText("Photo"), new File(["raw"], "b.heic", { type: "image/heic" }));
+    expect(await screen.findByText("Couldn't use that photo")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers Duplicate for an existing pin and hands back a copy", async () => {
+    const original = newPin({ name: "Twin", pricePaid: { cents: 500, currency: "CAD" } });
+    const onDuplicate = vi.fn();
+    setup(original, { onDuplicate });
+    await userEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    const copy = onDuplicate.mock.calls[0]![0] as Pin;
+    expect(copy.id).not.toBe(original.id);
+    expect(copy.name).toBe("Twin");
+    expect(copy.pricePaid).toBeNull();
+    expect(copy).toMatchObject({ source: duplicatePin(original).source });
+  });
+
+  it("asks twice before deleting", async () => {
+    const original = newPin({ name: "Gone" });
+    const onDelete = vi.fn();
+    setup(original, { onDelete });
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(onDelete).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Tap again to delete" }));
+    expect(onDelete).toHaveBeenCalledWith(original.id);
+  });
+
+  it("hides Duplicate and Delete when those handlers aren't given", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  });
+});

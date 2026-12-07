@@ -4,19 +4,27 @@ import { defaultRate, parseStoredRate, type Rate } from "../domain/currency";
 import type { Currency, Pin } from "../domain/pin";
 import type { Repo } from "../storage/repo";
 
-type State = { readonly loaded: boolean; readonly pins: readonly Pin[]; readonly rate: Rate; readonly currency: Currency };
+type State = {
+  readonly loaded: boolean;
+  readonly pins: readonly Pin[];
+  readonly rate: Rate;
+  readonly currency: Currency;
+  readonly lastEntryCurrency: Currency;
+};
 
 export type Collection = {
   readonly loaded: boolean;
   readonly pins: readonly Pin[];
   readonly display: DisplayContext;
+  readonly lastEntryCurrency: Currency;
+  readonly setLastEntryCurrency: (currency: Currency) => Promise<void>;
   readonly setDisplayCurrency: (currency: Currency) => Promise<void>;
   readonly save: (pin: Pin) => Promise<void>;
   readonly remove: (id: string) => Promise<void>;
   readonly replaceAll: (pins: readonly Pin[]) => Promise<void>;
 };
 
-const initial: State = { loaded: false, pins: [], rate: defaultRate, currency: "CAD" };
+const initial: State = { loaded: false, pins: [], rate: defaultRate, currency: "CAD", lastEntryCurrency: "CAD" };
 
 const upsert = (pins: readonly Pin[], pin: Pin): readonly Pin[] =>
   pins.some((p) => p.id === pin.id) ? pins.map((p) => (p.id === pin.id ? pin : p)) : [...pins, pin];
@@ -25,8 +33,15 @@ export const useCollection = (repo: Repo): Collection => {
   const [state, setState] = useState<State>(initial);
 
   useEffect(() => {
-    void Promise.all([repo.listPins(), repo.getMeta("rate"), repo.getMeta("displayCurrency")]).then(([pins, rate, currency]) =>
-      setState({ loaded: true, pins, rate: parseStoredRate(rate), currency: currency === "USD" ? "USD" : "CAD" }),
+    void Promise.all([repo.listPins(), repo.getMeta("rate"), repo.getMeta("displayCurrency"), repo.getMeta("lastEntryCurrency")]).then(
+      ([pins, rate, currency, entry]) =>
+        setState({
+          loaded: true,
+          pins,
+          rate: parseStoredRate(rate),
+          currency: currency === "USD" ? "USD" : "CAD",
+          lastEntryCurrency: entry === "USD" ? "USD" : "CAD",
+        }),
     );
   }, [repo]);
 
@@ -34,6 +49,13 @@ export const useCollection = (repo: Repo): Collection => {
     async (currency: Currency) => {
       setState((s) => ({ ...s, currency }));
       await repo.setMeta("displayCurrency", currency);
+    },
+    [repo],
+  );
+  const setLastEntryCurrency = useCallback(
+    async (currency: Currency) => {
+      setState((s) => ({ ...s, lastEntryCurrency: currency }));
+      await repo.setMeta("lastEntryCurrency", currency);
     },
     [repo],
   );
@@ -60,5 +82,15 @@ export const useCollection = (repo: Repo): Collection => {
   );
   const display = useMemo(() => ({ currency: state.currency, rate: state.rate }), [state.currency, state.rate]);
 
-  return { loaded: state.loaded, pins: state.pins, display, setDisplayCurrency, save, remove, replaceAll };
+  return {
+    loaded: state.loaded,
+    pins: state.pins,
+    display,
+    lastEntryCurrency: state.lastEntryCurrency,
+    setLastEntryCurrency,
+    setDisplayCurrency,
+    save,
+    remove,
+    replaceAll,
+  };
 };

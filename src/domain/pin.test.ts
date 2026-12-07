@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { duplicatePin, newPin } from "./pin";
+
+describe("newPin", () => {
+  it("fills defaults and a unique id", () => {
+    const a = newPin({ name: "Stitch" });
+    const b = newPin({ name: "Stitch" });
+    expect(a.id).not.toBe(b.id);
+    expect(a.isOwned).toBe(true);
+    expect(a.forTrade).toBe(false);
+    expect(a.photo).toBeNull();
+    expect(a.pricePaid).toBeNull();
+    expect(a.characters).toEqual([]);
+    expect(a.updatedAt).toBe(a.dateAdded);
+    expect(newPin({ isOwned: false }).isOwned).toBe(false);
+  });
+});
+
+describe("duplicatePin", () => {
+  it("makes a new copy", () => {
+    const original = newPin({
+      name: "Mickey 50th",
+      category: "Anniversary",
+      notes: "boxed",
+      manufacturer: "PALM",
+      characters: ["Mickey"],
+      pricePaid: { cents: 1500, currency: "USD" },
+      estimatedValue: { cents: 4000, currency: "CAD" },
+      source: "Magic Kingdom",
+      forTrade: true,
+      dateAcquired: "2026-01-02",
+      photo: new Blob(["x"]),
+    });
+    const copy = duplicatePin(original);
+    expect(copy.id).not.toBe(original.id);
+    expect(copy.name).toBe("Mickey 50th");
+    expect(copy.category).toBe("Anniversary");
+    expect(copy.notes).toBe("boxed");
+    expect(copy.manufacturer).toBe("PALM");
+    expect(copy.characters).toEqual(["Mickey"]);
+    expect(copy.estimatedValue).toEqual({ cents: 4000, currency: "CAD" });
+    expect(copy.photo).toBe(original.photo);
+    expect(copy.pricePaid).toBeNull();
+    expect(copy.source).toBe("");
+    expect(copy.dateAcquired).toBe("");
+    expect(copy.forTrade).toBe(false);
+    expect(original.pricePaid).toEqual({ cents: 1500, currency: "USD" });
+    expect(original.source).toBe("Magic Kingdom");
+  });
+});

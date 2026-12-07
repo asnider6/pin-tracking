@@ -1,0 +1,63 @@
+export type Currency = "CAD" | "USD";
+export type Money = { readonly cents: number; readonly currency: Currency };
+export type EditionType = "" | "open" | "limited" | "limited-release" | "other";
+export type Condition = "" | "mint" | "good" | "flawed";
+
+export type Pin = {
+  readonly id: string;
+  readonly name: string;
+  readonly isOwned: boolean;
+  readonly photo: Blob | null;
+  readonly pricePaid: Money | null;
+  readonly estimatedValue: Money | null;
+  readonly source: string;
+  readonly category: string;
+  readonly notes: string;
+  readonly dateAdded: string;
+  readonly updatedAt: string;
+  readonly editionType: EditionType;
+  readonly editionDetail: string;
+  readonly forTrade: boolean;
+  readonly dateAcquired: string;
+  readonly condition: Condition;
+  readonly series: string;
+  readonly releaseYear: number | null;
+  readonly manufacturer: string;
+  readonly characters: readonly string[];
+};
+
+export const newPin = (partial: Partial<Pin> = {}, now: Date = new Date()): Pin => ({
+  id: crypto.randomUUID(),
+  name: "",
+  isOwned: true,
+  photo: null,
+  pricePaid: null,
+  estimatedValue: null,
+  source: "",
+  category: "",
+  notes: "",
+  dateAdded: now.toISOString(),
+  updatedAt: now.toISOString(),
+  editionType: "",
+  editionDetail: "",
+  forTrade: false,
+  dateAcquired: "",
+  condition: "",
+  series: "",
+  releaseYear: null,
+  manufacturer: "",
+  characters: [],
+  ...partial,
+});
+
+/** A second physical copy: same pin, but its own price, source, acquisition date and trade status. */
+export const duplicatePin = (pin: Pin, now: Date = new Date()): Pin => ({
+  ...pin,
+  id: crypto.randomUUID(),
+  dateAdded: now.toISOString(),
+  updatedAt: now.toISOString(),
+  pricePaid: null,
+  source: "",
+  dateAcquired: "",
+  forTrade: false,
+});

@@ -340,6 +340,43 @@ describe("App", () => {
     expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
   });
 
+  describe("forms opened from the other tabs", () => {
+    it("offers Undo after a delete made from the Trade tab", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Swap me", forTrade: true })]);
+      render(<App repo={repo} />);
+      await userEvent.click(await screen.findByRole("button", { name: "Trade" }));
+      await userEvent.click(screen.getByText("Swap me"));
+      await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+      await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+      expect(within(await screen.findByRole("status")).getByRole("button", { name: "Undo" })).toBeTruthy();
+    });
+
+    it("returns to the Trade tab after saving a pin opened from it", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Swap me", forTrade: true })]);
+      render(<App repo={repo} />);
+      await userEvent.click(await screen.findByRole("button", { name: "Trade" }));
+      await userEvent.click(screen.getByText("Swap me"));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByRole("heading", { name: "For trade" })).toBeTruthy();
+    });
+
+    it("returns to the same open set after cancelling or saving a pin opened from it", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Door", series: "Mansion", setSize: 3 })]);
+      render(<App repo={repo} />);
+      await userEvent.click(await screen.findByRole("button", { name: "Sets" }));
+      await userEvent.click(screen.getByRole("button", { name: /Mansion/ }));
+      await userEvent.click(screen.getByText("Door"));
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(await screen.findByRole("heading", { name: "Mansion" })).toBeTruthy();
+      await userEvent.click(screen.getByText("Door"));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByRole("heading", { name: "Mansion" })).toBeTruthy();
+    });
+  });
+
   it("shows the tab bar on the lists but not on the form", async () => {
     const repo = await freshRepo();
     render(<App repo={repo} />);

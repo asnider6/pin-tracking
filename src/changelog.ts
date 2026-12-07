@@ -3,6 +3,15 @@ export type ChangelogEntry = { readonly version: string; readonly date: string; 
 /** Newest first. Written for the person using the app, not for developers. A test keeps the top entry in step with package.json. */
 export const changelog: readonly ChangelogEntry[] = [
   {
+    version: "2.6.1",
+    date: "2026-12-07",
+    changes: [
+      "Undo now shows after a delete from the Sets, Stats and Trade tabs too.",
+      "Saving or cancelling a pin you opened from Sets, Stats or Trade takes you back to where you were, including the open set.",
+      "Sharing a long trade list sends all its pictures in one go, and uses less memory.",
+    ],
+  },
+  {
     version: "2.6.0",
     date: "2026-12-07",
     changes: [

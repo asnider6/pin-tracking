@@ -11,7 +11,7 @@ import { StatsScreen } from "./ui/StatsScreen";
 import { TradeScreen } from "./ui/TradeScreen";
 import { progressFor } from "./domain/sets";
 import { drawPinCard, drawTradeCards } from "./ui/renderScene";
-import { saveFile } from "./ui/saveFile";
+import { saveFile, saveFiles } from "./ui/saveFile";
 import { CurrencyScreen } from "./ui/CurrencyScreen";
 import { ErrorNotice } from "./ui/ErrorNotice";
 import { GotItSheet, type GotItDetails } from "./ui/GotItSheet";
@@ -57,6 +57,7 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
   const [problem, setProblem] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("collection");
+  const [openSet, setOpenSet] = useState<string | null>(null);
   const [gotIt, setGotIt] = useState<Pin | null>(null);
   /** The pin she just deleted, kept in memory so it can be put back. Only the latest one. */
   const [undo, setUndo] = useState<Pin | null>(null);
@@ -84,11 +85,17 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
     }
   };
 
+  /** After saving, Collection and Wishlist follow the pin to the tab it belongs on; the other tabs stay put. */
+  const followTab = (pin: Pin) => {
+    const home: Tab = pin.isOwned ? "collection" : "wishlist";
+    setTab((current) => (current === "collection" || current === "wishlist" ? home : current));
+  };
+
   const putBack = (pin: Pin) =>
     void attempt(() => collection.save(pin), "Couldn't bring that pin back. Try again.").then((ok) => {
       if (!ok) return;
       setUndo(null);
-      setTab(pin.isOwned ? "collection" : "wishlist");
+      followTab(pin);
     });
 
   const saveGotIt = (pin: Pin, details: GotItDetails) =>
@@ -144,7 +151,7 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
             void attempt(() => collection.save(saved), "Couldn't save that pin. What you typed is still here, so try again.").then((ok) => {
               if (!ok) return;
               toList();
-              setTab(saved.isOwned ? "collection" : "wishlist");
+              followTab(saved);
               setJustAdded(addedMessage(saved, stored));
             })
           }
@@ -187,10 +194,7 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
             onCopy={(text) => navigator.clipboard.writeText(text)}
             onShare={async (shared) => {
               const cards = await drawTradeCards(shared);
-              await cards.reduce<Promise<boolean>>(
-                async (previous, card, index) => ((await previous) ? saveFile(card, `for-trade-${index + 1}.png`) : false),
-                Promise.resolve(true),
-              );
+              await saveFiles(cards.map((card, index) => ({ blob: card, filename: `for-trade-${index + 1}.png` })));
             }}
           />
           <TabBar active={tab} onChange={setTab} />
@@ -219,6 +223,8 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
         <>
           <SetsScreen
             pins={collection.pins}
+            openName={openSet}
+            onOpenName={setOpenSet}
             onOpen={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
           />
           <TabBar active={tab} onChange={setTab} />
@@ -275,6 +281,14 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
     <>
       {problem !== null && <ErrorNotice message={problem} />}
       {renderScreen()}
+      {undo !== null && view.name === "list" && tab !== "collection" && tab !== "wishlist" && (
+        <p role="status" className="toast undo">
+          {`Deleted “${undo.name}”`}
+          <button type="button" onClick={() => putBack(undo)}>
+            Undo
+          </button>
+        </p>
+      )}
     </>
   );
 };

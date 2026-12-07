@@ -88,6 +88,39 @@ describe("drawPinCard and drawTradeCards", () => {
     expect(await drawTradeCards([...pins, newPin({ name: "Keeper" })], deps)).toHaveLength(2);
   });
 
+  it("draws one page completely before starting the next, to keep memory low", async () => {
+    const events: string[] = [];
+    const deps = {
+      createCanvas: () => {
+        events.push("start");
+        return {
+          getContext: () => ({
+            fillStyle: "",
+            font: "",
+            textAlign: "left",
+            fillRect() {},
+            fillText() {},
+            drawImage() {},
+            save() {},
+            restore() {},
+            beginPath() {},
+            arc() {},
+            clip() {},
+          }),
+          convertToBlob: async () => {
+            await Promise.resolve();
+            events.push("done");
+            return new Blob(["png"]);
+          },
+        };
+      },
+      loadImage: async () => null,
+    } as unknown as RenderDeps;
+    const pins = Array.from({ length: 13 }, (_, i) => newPin({ name: `Pin ${i}`, forTrade: true }));
+    await drawTradeCards(pins, deps);
+    expect(events).toEqual(["start", "done", "start", "done"]);
+  });
+
   it("makes no pictures when nothing is for trade", async () => {
     expect(await drawTradeCards([newPin({ name: "A" })], fakeDeps().deps)).toEqual([]);
   });

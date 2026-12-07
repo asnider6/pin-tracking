@@ -4,7 +4,13 @@ import { setProgress, type SetProgress } from "../domain/sets";
 import { Sparkle } from "./Sparkle";
 import { Thumb } from "./Thumb";
 
-type Props = { readonly pins: readonly Pin[]; readonly onOpen: (id: string) => void };
+type Props = {
+  readonly pins: readonly Pin[];
+  readonly onOpen: (id: string) => void;
+  /** Which set is open. Pass both to keep it across screens; leave out and the screen remembers it itself. */
+  readonly openName?: string | null;
+  readonly onOpenName?: (name: string | null) => void;
+};
 
 const MAX_SLOTS = 12;
 
@@ -87,8 +93,10 @@ const SetDetail = ({ set, onBack, onOpen }: { set: SetProgress; onBack: () => vo
   </div>
 );
 
-export const SetsScreen = ({ pins, onOpen }: Props) => {
-  const [openName, setOpenName] = useState<string | null>(null);
+export const SetsScreen = ({ pins, onOpen, openName: controlled, onOpenName }: Props) => {
+  const [own, setOwn] = useState<string | null>(null);
+  const openName = controlled === undefined ? own : controlled;
+  const setOpenName = onOpenName ?? setOwn;
   const sets = setProgress(pins);
   const open = sets.find((set) => set.name === openName);
   if (open !== undefined) return <SetDetail set={open} onBack={() => setOpenName(null)} onOpen={onOpen} />;

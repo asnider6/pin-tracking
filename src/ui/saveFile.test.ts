@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { saveFile } from "./saveFile";
+import { saveFile, saveFiles } from "./saveFile";
 
 const blob = new Blob(["x"], { type: "application/zip" });
 let click: ReturnType<typeof vi.spyOn>;
@@ -51,5 +51,37 @@ describe("saveFile", () => {
     });
     expect(await saveFile(blob, "backup.zip")).toBe(true);
     expect(downloads()).toEqual(["backup.zip"]);
+  });
+});
+
+describe("saveFiles", () => {
+  it("shares every file in one share-sheet call, so one tap covers them all", async () => {
+    const share = vi.fn(async (_data: ShareData) => {});
+    vi.stubGlobal("navigator", { canShare: () => true, share });
+    expect(
+      await saveFiles([
+        { blob, filename: "a.png" },
+        { blob, filename: "b.png" },
+      ]),
+    ).toBe(true);
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(share.mock.calls[0]![0].files?.map((f) => f.name)).toEqual(["a.png", "b.png"]);
+  });
+
+  it("downloads each file when the browser can't share files", async () => {
+    vi.stubGlobal("navigator", {});
+    expect(
+      await saveFiles([
+        { blob, filename: "a.png" },
+        { blob, filename: "b.png" },
+      ]),
+    ).toBe(true);
+    expect(downloads()).toEqual(["a.png", "b.png"]);
+  });
+
+  it("reports not saved when she cancels", async () => {
+    vi.stubGlobal("navigator", { canShare: () => true, share: async () => Promise.reject(new DOMException("x", "AbortError")) });
+    expect(await saveFiles([{ blob, filename: "a.png" }])).toBe(false);
+    expect(downloads()).toEqual([]);
   });
 });

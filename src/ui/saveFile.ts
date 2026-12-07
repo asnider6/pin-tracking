@@ -24,3 +24,21 @@ export const saveFile = async (blob: Blob, filename: string): Promise<boolean> =
   downloadFile(blob, filename);
   return true;
 };
+
+/**
+ * Gets several files off the device with ONE share-sheet call, because Safari only allows a share right after a tap.
+ * Where files can't be shared it downloads each one. Resolves false when she cancelled the share sheet.
+ */
+export const saveFiles = async (files: readonly { readonly blob: Blob; readonly filename: string }[]): Promise<boolean> => {
+  const shareable = files.map(({ blob, filename }) => new File([blob], filename, { type: blob.type }));
+  if (typeof navigator.canShare === "function" && navigator.canShare({ files: shareable })) {
+    try {
+      await navigator.share({ files: shareable });
+      return true;
+    } catch (error) {
+      if (cancelled(error)) return false;
+    }
+  }
+  files.forEach(({ blob, filename }) => downloadFile(blob, filename));
+  return true;
+};

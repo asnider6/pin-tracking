@@ -37,7 +37,7 @@ export type RenderDeps = {
 export const browserDeps: RenderDeps = {
   createCanvas: (width, height) => new OffscreenCanvas(width, height) as unknown as ReturnType<RenderDeps["createCanvas"]>,
   loadImage: (blob) =>
-    createImageBitmap(blob, { imageOrientation: "from-image" }).then(
+    createImageBitmap(blob, { imageOrientation: "from-image", resizeWidth: 400 }).then(
       (bitmap) => bitmap,
       () => null,
     ),
@@ -96,5 +96,9 @@ export const drawPinCard = (pin: Pin, progress: SetProgress | null, deps: Render
 /** The for-trade list as pictures, twelve pins to a picture. Empty when nothing is for trade. */
 export const drawTradeCards = (pins: readonly Pin[], deps: RenderDeps = browserDeps): Promise<readonly Blob[]> => {
   const pages = tradeChunks(tradePins(pins));
-  return Promise.all(pages.map((page, index) => renderScene(tradeScene(page, index + 1, pages.length), photosOf(page), deps)));
+  // One page at a time: every page's photos are decoded together, and a phone can't hold many pages' worth at once.
+  return pages.reduce<Promise<readonly Blob[]>>(
+    async (done, page, index) => [...(await done), await renderScene(tradeScene(page, index + 1, pages.length), photosOf(page), deps)],
+    Promise.resolve([]),
+  );
 };

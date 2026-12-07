@@ -63,6 +63,7 @@ Run these on an actual iPhone and iPad. Record the date, device and iOS version,
 - [ ] Version 2.4.0: Delete asks "Delete “name”?"; after deleting, the Undo button shows for about 10 seconds above the tab bar and brings the pin back with its photo; after that it is gone.
 - [ ] Version 2.5.0: the Stats tab shows counts, spent and worth that match the Collection totals, and the CAD/USD switch there converts the figures.
 - [ ] Version 2.6.0: open a pin, tap Share, and the iPhone share sheet offers the picture (Save Image, Messages). Check the picture has the photo, name and set progress but no price. On the Trade tab, Copy as text pastes into Messages, and Share as image works with more than 12 pins (one picture per 12).
+- [ ] Version 2.6.1: with more than 12 pins For trade, Share as image offers all the pictures in a single share sheet. Delete a pin from the Trade tab and the Undo message appears.
 
 ### Results
 

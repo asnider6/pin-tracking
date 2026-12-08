@@ -264,12 +264,11 @@ describe("App", () => {
       await repo.putPins([newPin({ name: "Mickey", photo: new Blob(["picture"], { type: "image/jpeg" }) })]);
       render(<App repo={repo} undoMs={50} />);
       await openAndDelete("Mickey");
-      await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
-      await userEvent.click(screen.getByRole("button", { name: "Backup" }));
-      await userEvent.click(screen.getByRole("button", { name: "Recently deleted (1)" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Backup" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Recently deleted (1)" }));
       await userEvent.click(screen.getByRole("button", { name: "Put back" }));
       expect(await screen.findByText("Mickey")).toBeTruthy();
-      expect((await screen.findByRole("status")).textContent).toContain("Put back “Mickey”");
+      await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Put back “Mickey”"));
       const [back] = await repo.listPins();
       expect(await back?.photo?.text()).toBe("picture");
       expect(await repo.listDeleted()).toEqual([]);

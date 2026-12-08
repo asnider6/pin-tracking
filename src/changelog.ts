@@ -3,6 +3,13 @@ export type ChangelogEntry = { readonly version: string; readonly date: string; 
 /** Newest first. Written for the person using the app, not for developers. A test keeps the top entry in step with package.json. */
 export const changelog: readonly ChangelogEntry[] = [
   {
+    version: "3.0.1",
+    date: "2026-12-07",
+    changes: [
+      "Behind the scenes: your pins are stored in a way that's ready for online backup. Undo and loading a backup are also more reliable.",
+    ],
+  },
+  {
     version: "3.0.0",
     date: "2026-12-07",
     changes: [

@@ -259,6 +259,20 @@ describe("App", () => {
       expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     });
 
+    it("Undo puts the pin back with a newer timestamp than the delete", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Mickey" })]);
+      render(<App repo={repo} />);
+      await openAndDelete("Mickey");
+      const [{ deletedAt } = { deletedAt: "" }] = await repo.listDeleted();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+      await screen.findByText("Mickey");
+      const [back] = await repo.listPins();
+      expect((back?.updatedAt ?? "") > deletedAt).toBe(true);
+      expect(await repo.listDeleted()).toEqual([]);
+    });
+
     it("stops offering Undo after the time is up, and the delete stays", async () => {
       const repo = await freshRepo();
       await repo.putPins([newPin({ name: "Mickey" })]);
@@ -289,7 +303,7 @@ describe("App", () => {
         <App
           repo={{
             ...repo,
-            deletePin: async () => {
+            deletePins: async () => {
               throw new Error("nope");
             },
           }}

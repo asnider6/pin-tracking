@@ -98,6 +98,8 @@ export const fromDraft = (draft: Draft, base: Pin, now: Date): DraftResult => {
       name: draft.name.trim(),
       isOwned: draft.isOwned,
       photo: draft.photo,
+      // The hash belongs to the photo bytes: keep it only while the photo is the one she opened the pin with.
+      photoHash: draft.photo === base.photo ? base.photoHash : null,
       pricePaid: paid.value,
       estimatedValue: estimated.value,
       source: draft.source.trim(),

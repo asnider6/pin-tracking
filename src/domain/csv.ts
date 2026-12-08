@@ -193,6 +193,7 @@ const toRow = (cell: (column: string) => string, rowNumber: number): RowResult =
     row: {
       id: cell("id").trim(),
       name: cell("name").trim(),
+      photoHash: null,
       isOwned: owned,
       pricePaid: paid.value,
       estimatedValue: estimated.value,

@@ -6,6 +6,7 @@ const at = (iso: string, partial: Partial<Pin> = {}): Pin => newPin({ ...partial
 const t1 = "2026-01-01T00:00:00.000Z";
 const t2 = "2026-02-01T00:00:00.000Z";
 const t3 = "2026-03-01T00:00:00.000Z";
+const now = new Date("2026-12-07T09:00:00.000Z");
 
 describe("mergeImport", () => {
   it("adds unknown ids, updates newer rows, leaves the rest, and summarizes", () => {
@@ -18,10 +19,25 @@ describe("mergeImport", () => {
     expect(pins.map((p) => p.name).toSorted()).toEqual(["Fresh", "New", "Same"]);
   });
 
+  it("stamps added and replaced pins with now, and leaves an older incoming pin alone", () => {
+    const stale = at(t2, { name: "Stale" });
+    const newer = at(t3, { name: "Newer" });
+    const { pins, summary } = mergeImport(
+      [stale, newer],
+      [{ ...stale, name: "Fresh", updatedAt: t3 }, { ...newer, name: "Older", updatedAt: t1 }, at(t1, { name: "New" })],
+      now,
+    );
+    expect(summary).toEqual({ added: 1, updated: 1, unchanged: 1 });
+    const stamp = (name: string) => pins.find((p) => p.name === name)?.updatedAt;
+    expect(stamp("Fresh")).toBe(now.toISOString());
+    expect(stamp("New")).toBe(now.toISOString());
+    expect(stamp("Newer")).toBe(t3);
+  });
+
   it("is idempotent: importing the same list twice changes nothing the second time", () => {
     const incoming = [at(t1, { name: "A" }), at(t2, { name: "B" })];
     const first = mergeImport([], incoming);
-    const second = mergeImport(first.pins, incoming);
+    const second = mergeImport(first.pins, incoming, now);
     expect(first.summary).toEqual({ added: 2, updated: 0, unchanged: 0 });
     expect(second.summary).toEqual({ added: 0, updated: 0, unchanged: 2 });
     expect(second.pins).toEqual(first.pins);
@@ -40,6 +56,12 @@ describe("mergeImport", () => {
     const { pins } = mergeImport([current], [{ ...current, name: "B", photo: null, updatedAt: t2 }]);
     expect(pins[0]).toMatchObject({ name: "B" });
     expect(pins[0]?.photo).toBe(photo);
+  });
+
+  it("keeps the current photo hash too when the replacement has no photo", () => {
+    const current = at(t1, { name: "A", photo: new Blob(["x"]), photoHash: "hash-of-x" });
+    const { pins } = mergeImport([current], [{ ...current, name: "B", photo: null, photoHash: null, updatedAt: t2 }], now);
+    expect(pins[0]?.photoHash).toBe("hash-of-x");
   });
 
   it("never deletes pins missing from the import", () => {

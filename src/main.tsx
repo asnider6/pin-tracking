@@ -10,7 +10,12 @@ const requestPersistentStorage = (): Promise<boolean> => navigator.storage?.pers
 const root = document.getElementById("root");
 if (root) {
   const mount = createRoot(root);
-  void openRepo()
+  void openRepo(undefined, {
+    onBlocked: () =>
+      mount.render(
+        <ErrorNotice message="My Pins is open in another window. Close it, then tap Try again." onRetry={() => window.location.reload()} />,
+      ),
+  })
     .then((repo) => {
       mount.render(<App repo={repo} />);
       return requestPersistentStorage();

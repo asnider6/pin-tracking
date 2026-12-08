@@ -65,6 +65,7 @@ Run these on an actual iPhone and iPad. Record the date, device and iOS version,
 - [ ] Version 2.6.0: open a pin, tap Share, and the iPhone share sheet offers the picture (Save Image, Messages). Check the picture has the photo, name and set progress but no price. On the Trade tab, Copy as text pastes into Messages, and Share as image works with more than 12 pins (one picture per 12).
 - [ ] Version 2.6.1: with more than 12 pins For trade, Share as image offers all the pictures in a single share sheet. Delete a pin from the Trade tab and the Undo message appears.
 - [ ] Version 3.0.0: on a real iPhone with at least one pin and no backup made, the safety notice shows once. "Back up now" opens Backup, "Got it" closes it, and it never comes back after either. The Backup screen has the "Where your pins live" box.
+- [ ] Version 3.0.1: after updating, every pin and photo is still there (count them before updating), Undo still works, and loading a backup still adds pins.
 
 ### Results
 

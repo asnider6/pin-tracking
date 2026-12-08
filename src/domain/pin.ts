@@ -8,6 +8,8 @@ export type Pin = {
   readonly name: string;
   readonly isOwned: boolean;
   readonly photo: Blob | null;
+  /** Lowercase hex SHA-256 of the photo bytes. Set with `photo === null` it means the photo exists elsewhere and isn't downloaded yet. */
+  readonly photoHash: string | null;
   readonly pricePaid: Money | null;
   readonly estimatedValue: Money | null;
   readonly source: string;
@@ -36,6 +38,7 @@ export const newPin = (partial: Partial<Pin> = {}, now: Date = new Date()): Pin 
   name: "",
   isOwned: true,
   photo: null,
+  photoHash: null,
   pricePaid: null,
   estimatedValue: null,
   source: "",

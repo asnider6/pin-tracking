@@ -94,7 +94,7 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
   };
 
   const putBack = (pin: Pin) =>
-    void attempt(() => collection.save(pin), "Couldn't bring that pin back. Try again.").then((ok) => {
+    void attempt(() => collection.restore(pin), "Couldn't bring that pin back. Try again.").then((ok) => {
       if (!ok) return;
       setUndo(null);
       followTab(pin);

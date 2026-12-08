@@ -47,6 +47,36 @@ describe("useCollection", () => {
     expect(await repo.listPins()).toEqual([]);
   });
 
+  it("moves a removed pin into deleted, and restore brings it back stamped later than its deletedAt", async () => {
+    const repo = await fresh();
+    const { result } = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    const pin = newPin({ name: "Mine" });
+    await act(() => result.current.save(pin));
+    await act(() => result.current.remove(pin.id));
+    expect(result.current.deleted.map((d) => d.pin.id)).toEqual([pin.id]);
+    const deletedAt = result.current.deleted[0]?.deletedAt ?? "";
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await act(() => result.current.restore(pin));
+    expect(result.current.deleted).toEqual([]);
+    expect(result.current.pins.map((p) => p.id)).toEqual([pin.id]);
+    expect((result.current.pins[0]?.updatedAt ?? "") > deletedAt).toBe(true);
+    expect(await repo.listDeleted()).toEqual([]);
+  });
+
+  it("loads deleted pins and reloads from storage", async () => {
+    const repo = await fresh();
+    const pin = newPin({ name: "Earlier" });
+    await repo.putPins([pin]);
+    await repo.deletePins([{ id: pin.id, deletedAt: "2026-12-01T00:00:00.000Z" }]);
+    const { result } = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.deleted.map((d) => d.pin.name)).toEqual(["Earlier"]);
+    await repo.putPins([newPin({ name: "Added elsewhere" })]);
+    await act(() => result.current.reload());
+    expect(result.current.pins.map((p) => p.name)).toEqual(["Added elsewhere"]);
+  });
+
   it("remembers the display currency", async () => {
     const repo = await fresh();
     const { result } = renderHook(() => useCollection(repo));

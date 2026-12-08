@@ -3,11 +3,12 @@ import { APP_VERSION } from "../changelog";
 import { parseView, type CollectionView, type DisplayContext } from "../domain/collection";
 import { defaultRate, isValidRate, parseStoredRate, type Rate } from "../domain/currency";
 import type { Currency, Pin } from "../domain/pin";
-import type { Repo } from "../storage/repo";
+import type { DeletedPin, Repo } from "../storage/repo";
 
 type State = {
   readonly loaded: boolean;
   readonly pins: readonly Pin[];
+  readonly deleted: readonly DeletedPin[];
   readonly rate: Rate;
   readonly currency: Currency;
   readonly lastEntryCurrency: Currency;
@@ -21,6 +22,7 @@ export type Collection = {
   readonly loaded: boolean;
   readonly loadError: boolean;
   readonly pins: readonly Pin[];
+  readonly deleted: readonly DeletedPin[];
   readonly display: DisplayContext;
   readonly lastEntryCurrency: Currency;
   readonly lastExportedAt: string | null;
@@ -36,12 +38,17 @@ export type Collection = {
   readonly setDisplayCurrency: (currency: Currency) => Promise<void>;
   readonly save: (pin: Pin) => Promise<void>;
   readonly remove: (id: string) => Promise<void>;
+  /** Puts a deleted pin back, stamped now so it beats its own deletion. */
+  readonly restore: (pin: Pin) => Promise<void>;
+  /** Re-reads pins and deleted pins from storage. */
+  readonly reload: () => Promise<void>;
   readonly replaceAll: (pins: readonly Pin[]) => Promise<void>;
 };
 
 const initial: State = {
   loaded: false,
   pins: [],
+  deleted: [],
   rate: defaultRate,
   currency: "CAD",
   lastEntryCurrency: "CAD",
@@ -61,6 +68,7 @@ export const useCollection = (repo: Repo): Collection => {
   useEffect(() => {
     void Promise.all([
       repo.listPins(),
+      repo.listDeleted(),
       repo.getMeta("rate"),
       repo.getMeta("displayCurrency"),
       repo.getMeta("lastEntryCurrency"),
@@ -69,12 +77,13 @@ export const useCollection = (repo: Repo): Collection => {
       repo.getMeta("collectionView"),
       repo.getMeta("safetyNoticeSeen"),
     ])
-      .then(([pins, rate, currency, entry, exported, seen, view, noticeSeen]) => {
+      .then(([pins, deleted, rate, currency, entry, exported, seen, view, noticeSeen]) => {
         // A first install has nothing to announce, so it starts out as having seen this version.
         if (seen === null) void repo.setMeta("lastSeenVersion", APP_VERSION).catch(() => undefined);
         setState({
           loaded: true,
           pins,
+          deleted,
           rate: parseStoredRate(rate),
           currency: currency === "USD" ? "USD" : "CAD",
           lastEntryCurrency: entry === "USD" ? "USD" : "CAD",
@@ -131,24 +140,41 @@ export const useCollection = (repo: Repo): Collection => {
     },
     [repo],
   );
+  const reload = useCallback(async () => {
+    const [pins, deleted] = await Promise.all([repo.listPins(), repo.listDeleted()]);
+    setState((s) => ({ ...s, pins, deleted }));
+  }, [repo]);
   const save = useCallback(
     async (pin: Pin) => {
       await repo.putPins([pin]);
-      setState((s) => ({ ...s, pins: upsert(s.pins, pin) }));
+      setState((s) => ({ ...s, pins: upsert(s.pins, pin), deleted: s.deleted.filter((d) => d.pin.id !== pin.id) }));
     },
     [repo],
   );
   const remove = useCallback(
     async (id: string) => {
-      await repo.deletePin(id);
-      setState((s) => ({ ...s, pins: s.pins.filter((p) => p.id !== id) }));
+      const deletedAt = new Date().toISOString();
+      await repo.deletePins([{ id, deletedAt }]);
+      setState((s) => {
+        const gone = s.pins.find((p) => p.id === id);
+        return {
+          ...s,
+          pins: s.pins.filter((p) => p.id !== id),
+          deleted: gone === undefined ? s.deleted : [...s.deleted, { pin: gone, deletedAt }],
+        };
+      });
     },
     [repo],
   );
+  const restore = useCallback((pin: Pin) => save({ ...pin, updatedAt: new Date().toISOString() }), [save]);
   const replaceAll = useCallback(
     async (pins: readonly Pin[]) => {
       await repo.putPins(pins);
-      setState((s) => ({ ...s, pins: pins.reduce(upsert, s.pins) }));
+      setState((s) => ({
+        ...s,
+        pins: pins.reduce(upsert, s.pins),
+        deleted: s.deleted.filter((d) => !pins.some((p) => p.id === d.pin.id)),
+      }));
     },
     [repo],
   );
@@ -158,6 +184,7 @@ export const useCollection = (repo: Repo): Collection => {
     loaded: state.loaded,
     loadError,
     pins: state.pins,
+    deleted: state.deleted,
     display,
     lastEntryCurrency: state.lastEntryCurrency,
     setLastEntryCurrency,
@@ -173,6 +200,8 @@ export const useCollection = (repo: Repo): Collection => {
     setDisplayCurrency,
     save,
     remove,
+    restore,
+    reload,
     replaceAll,
   };
 };

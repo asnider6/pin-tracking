@@ -12,7 +12,7 @@ export type SqlStatement = {
 
 export type SqlDatabase = {
   prepare(sql: string): SqlStatement;
-  batch(statements: SqlStatement[]): Promise<unknown[]>;
+  batch(statements: SqlStatement[]): Promise<{ meta: { changes: number } }[]>;
 };
 
 type AccountRow = { id: string; version: number };
@@ -38,11 +38,20 @@ export const d1Accounts = (db: SqlDatabase): Accounts => {
       .bind(device.tokenHash, device.accountId, device.createdAt);
 
   return {
-    create: async ({ id, codeHash, tokenHash, createdAt }) => {
-      await db.batch([
-        db.prepare("INSERT INTO accounts (id, code_hash, version, created_at) VALUES (?, ?, 0, ?)").bind(id, codeHash, createdAt),
-        insertDevice({ tokenHash, accountId: id, createdAt }),
+    // Both inserts run in one batch (one transaction). The account row goes in only while there are fewer than
+    // maxAccounts; the device row only if that account row now exists (its id is new, so only this call made it).
+    create: async ({ id, codeHash, tokenHash, createdAt }, maxAccounts) => {
+      const [account] = await db.batch([
+        db
+          .prepare("INSERT INTO accounts (id, code_hash, version, created_at) SELECT ?, ?, 0, ? WHERE (SELECT COUNT(*) FROM accounts) < ?")
+          .bind(id, codeHash, createdAt, maxAccounts),
+        db
+          .prepare(
+            "INSERT INTO devices (token_hash, account_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?)",
+          )
+          .bind(tokenHash, id, createdAt, id),
       ]);
+      return account?.meta.changes === 1;
     },
 
     findByCodeHash: (codeHash) => findAccount("SELECT id, version FROM accounts WHERE code_hash = ?", codeHash),
@@ -73,8 +82,18 @@ export const d1Accounts = (db: SqlDatabase): Accounts => {
 
     countPhotos: (accountId) => count("SELECT COUNT(*) AS count FROM photos WHERE account_id = ?", accountId),
 
-    insertPhoto: async (accountId, hash) => {
-      await db.prepare("INSERT OR IGNORE INTO photos (account_id, hash) VALUES (?, ?)").bind(accountId, hash).run();
+    insertPhoto: async (accountId, hash, maxPhotos) => {
+      const inserted = await db
+        .prepare("INSERT OR IGNORE INTO photos (account_id, hash) SELECT ?, ? WHERE (SELECT COUNT(*) FROM photos WHERE account_id = ?) < ?")
+        .bind(accountId, hash, accountId, maxPhotos)
+        .run();
+      if (inserted.meta.changes === 1) return "added";
+      const known = await count("SELECT COUNT(*) AS count FROM photos WHERE account_id = ? AND hash = ?", accountId, hash);
+      return known > 0 ? "exists" : "full";
+    },
+
+    removePhoto: async (accountId, hash) => {
+      await db.prepare("DELETE FROM photos WHERE account_id = ? AND hash = ?").bind(accountId, hash).run();
     },
 
     // One bound parameter for the whole list (D1 allows only 100 per query): the hashes travel as a JSON array.

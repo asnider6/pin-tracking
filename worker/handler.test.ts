@@ -1,15 +1,15 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { d1Accounts } from "./d1Accounts";
-import { defaultCaps, handle } from "./handler";
+import { type Caps, defaultCaps, handle } from "./handler";
 import { memoryBlobs } from "./test/memoryBlobs";
 import { testDatabase } from "./test/sqlite";
 
 type Call = { method?: string; token?: string; body?: BodyInit; json?: unknown; headers?: Record<string, string>; ip?: string };
 
-const server = () => {
+const server = (caps: Caps = defaultCaps, putDelayMs = 0) => {
   const accounts = d1Accounts(testDatabase());
-  const blobs = memoryBlobs();
+  const blobs = memoryBlobs(putDelayMs);
   let now = new Date("2026-12-07T12:00:00.000Z");
   const responses: Response[] = [];
 
@@ -23,7 +23,7 @@ const server = () => {
       },
       body: json === undefined ? body : JSON.stringify(json),
     });
-    const response = await handle(request, { accounts, blobs, caps: defaultCaps, now: () => now, ip });
+    const response = await handle(request, { accounts, blobs, caps, now: () => now, ip });
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     responses.push(response);
     return response;
@@ -159,6 +159,63 @@ describe("accounts and sign-in", () => {
   });
 });
 
+describe("caps under simultaneous requests", () => {
+  it("creates exactly 4 accounts when 10 creations arrive together, and refuses the rest with 403", async () => {
+    const s = server();
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => s.call("/api/accounts", { method: "POST", json: {}, ip: `10.0.0.${i}` })),
+    );
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 201, 201, 201, 403, 403, 403, 403, 403, 403]);
+    expect(await s.accounts.countAccounts()).toBe(4);
+  });
+
+  it("stores no more photos than the cap when uploads arrive together", async () => {
+    const s = server({ ...defaultCaps, maxPhotosPerAccount: 3 }, 20);
+    const { token } = await s.createAccount();
+    const responses = await Promise.all(Array.from({ length: 10 }, (_, i) => s.putPhoto(token, new Uint8Array([i]))));
+    expect(responses.filter((response) => response.status === 201)).toHaveLength(3);
+    expect(responses.filter((response) => response.status === 403)).toHaveLength(7);
+    expect(s.blobs.keys().filter((key) => key.includes("/photos/"))).toHaveLength(3);
+  });
+});
+
+describe("a failed photo write", () => {
+  it("leaves the photo listed as missing, so the next sync uploads it again", async () => {
+    const accounts = d1Accounts(testDatabase());
+    const working = memoryBlobs();
+    const failing = { ...working, put: () => Promise.reject(new Error("R2 down")) };
+    const deps = (blobs: typeof working) => ({
+      accounts,
+      blobs,
+      caps: defaultCaps,
+      now: () => new Date("2026-12-07T12:00:00.000Z"),
+      ip: "1.1.1.1",
+    });
+    const created = await handle(new Request("https://pins.test/api/accounts", { method: "POST", body: "{}" }), deps(working));
+    const { token } = (await created.json()) as { token: string };
+    const bytes = new Uint8Array([7, 7, 7]);
+    const hash = sha256(bytes);
+    const auth = { Authorization: `Bearer ${token}` };
+
+    const errors: unknown[] = [];
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => errors.push(args);
+    const put = await handle(
+      new Request(`https://pins.test/api/photos/${hash}`, { method: "PUT", headers: auth, body: bytes }),
+      deps(failing),
+    );
+    console.error = originalError;
+    expect(put.status).toBe(500);
+    expect(errors).toHaveLength(1);
+
+    const missing = await handle(
+      new Request("https://pins.test/api/photos/missing", { method: "POST", headers: auth, body: JSON.stringify({ hashes: [hash] }) }),
+      deps(working),
+    );
+    expect(await missing.json()).toEqual({ missing: [hash] });
+  });
+});
+
 describe("snapshot", () => {
   it("starts empty, then moves on one version per write and refuses stale writes", async () => {
     const s = server();
@@ -274,7 +331,7 @@ describe("photos", () => {
     const { token } = await s.createAccount();
     await s.putPhoto(token, photo);
     const accountId = (await s.accounts.findByTokenHash(sha256(new TextEncoder().encode(token))))!.id;
-    for (let i = 1; i < 3000; i++) await s.accounts.insertPhoto(accountId, i.toString(16).padStart(64, "0"));
+    for (let i = 1; i < 3000; i++) await s.accounts.insertPhoto(accountId, i.toString(16).padStart(64, "0"), 3000);
 
     const full = await s.putPhoto(token, new Uint8Array([9, 9, 9]));
     expect(full.status).toBe(403);

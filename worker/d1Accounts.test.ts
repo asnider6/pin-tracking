@@ -6,7 +6,7 @@ const at = "2026-12-07T12:00:00.000Z";
 
 const withAccount = async (id = "acct-1") => {
   const accounts = d1Accounts(testDatabase());
-  await accounts.create({ id, codeHash: `code-${id}`, tokenHash: `token-${id}`, createdAt: at });
+  expect(await accounts.create({ id, codeHash: `code-${id}`, tokenHash: `token-${id}`, createdAt: at }, 4)).toBe(true);
   return accounts;
 };
 
@@ -50,14 +50,38 @@ describe("d1Accounts", () => {
 
   it("counts photos per account and lists the ones it lacks", async () => {
     const accounts = await withAccount("a");
-    await accounts.create({ id: "b", codeHash: "code-b", tokenHash: "token-b", createdAt: at });
-    await accounts.insertPhoto("a", "h1");
-    await accounts.insertPhoto("a", "h2");
-    await accounts.insertPhoto("a", "h2");
-    await accounts.insertPhoto("b", "h3");
+    await accounts.create({ id: "b", codeHash: "code-b", tokenHash: "token-b", createdAt: at }, 4);
+    expect(await accounts.insertPhoto("a", "h1", 3000)).toBe("added");
+    expect(await accounts.insertPhoto("a", "h2", 3000)).toBe("added");
+    expect(await accounts.insertPhoto("a", "h2", 3000)).toBe("exists");
+    expect(await accounts.insertPhoto("b", "h3", 3000)).toBe("added");
     expect(await accounts.countPhotos("a")).toBe(2);
     expect(await accounts.countPhotos("b")).toBe(1);
     expect(await accounts.missingPhotos("a", ["h3", "h1", "h4"])).toEqual(["h3", "h4"]);
     expect(await accounts.missingPhotos("a", [])).toEqual([]);
+  });
+
+  it("never creates more accounts than the cap, even when creations arrive together", async () => {
+    const accounts = d1Accounts(testDatabase());
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => accounts.create({ id: `a${i}`, codeHash: `c${i}`, tokenHash: `t${i}`, createdAt: at }, 4)),
+    );
+    expect(results.filter(Boolean)).toHaveLength(4);
+    expect(await accounts.countAccounts()).toBe(4);
+    const devices = await Promise.all(results.map((_, i) => accounts.findByTokenHash(`t${i}`)));
+    expect(devices.map((device) => device !== null)).toEqual(results);
+  });
+
+  it("never stores more photos than the cap, even when uploads arrive together, and still knows the ones it has", async () => {
+    const accounts = await withAccount("a");
+    const results = await Promise.all(Array.from({ length: 10 }, (_, i) => accounts.insertPhoto("a", `h${i}`, 3)));
+    expect(results.filter((result) => result === "added")).toHaveLength(3);
+    expect(results.filter((result) => result === "full")).toHaveLength(7);
+    expect(await accounts.countPhotos("a")).toBe(3);
+    const stored = results.findIndex((result) => result === "added");
+    expect(await accounts.insertPhoto("a", `h${stored}`, 3)).toBe("exists");
+
+    await accounts.removePhoto("a", `h${stored}`);
+    expect(await accounts.countPhotos("a")).toBe(2);
   });
 });

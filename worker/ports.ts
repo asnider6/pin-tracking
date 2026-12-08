@@ -3,13 +3,14 @@
 export type Account = { readonly id: string; readonly version: number };
 
 export type Accounts = {
-  /** Adds an account and its first device in one step. */
-  readonly create: (account: {
-    readonly id: string;
-    readonly codeHash: string;
-    readonly tokenHash: string;
-    readonly createdAt: string;
-  }) => Promise<void>;
+  /**
+   * Adds an account and its first device in one step, unless there are already `maxAccounts` accounts (then false).
+   * The cap is checked in the same statement as the insert, so simultaneous creations can't pass it.
+   */
+  readonly create: (
+    account: { readonly id: string; readonly codeHash: string; readonly tokenHash: string; readonly createdAt: string },
+    maxAccounts: number,
+  ) => Promise<boolean>;
   readonly findByCodeHash: (codeHash: string) => Promise<Account | null>;
   readonly addDevice: (device: { readonly tokenHash: string; readonly accountId: string; readonly createdAt: string }) => Promise<void>;
   readonly findByTokenHash: (tokenHash: string) => Promise<Account | null>;
@@ -18,7 +19,12 @@ export type Accounts = {
   readonly compareAndSetVersion: (accountId: string, expected: number) => Promise<boolean>;
   readonly countAccounts: () => Promise<number>;
   readonly countPhotos: (accountId: string) => Promise<number>;
-  readonly insertPhoto: (accountId: string, hash: string) => Promise<void>;
+  /**
+   * Records a photo unless the account already holds `maxPhotos` (checked in the same statement, so simultaneous
+   * uploads can't pass it). "exists" when the account already had this photo.
+   */
+  readonly insertPhoto: (accountId: string, hash: string, maxPhotos: number) => Promise<"added" | "exists" | "full">;
+  readonly removePhoto: (accountId: string, hash: string) => Promise<void>;
   /** The hashes in `hashes` this account has not stored yet, in the order given. */
   readonly missingPhotos: (accountId: string, hashes: readonly string[]) => Promise<readonly string[]>;
   /** Counts one more hit for `key` in `window`; false once the count is over `limit`. */

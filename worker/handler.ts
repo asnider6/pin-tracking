@@ -126,16 +126,18 @@ const createAccount = async ({ request, accounts, caps, now, ip }: Context): Pro
   if (!(await accounts.bump(`create:${ip}`, dayWindow(now()), caps.maxAccountCreationsPerIpPerDay))) {
     return fail(429, "Too many new backups from here today. Try again tomorrow.");
   }
-  if ((await accounts.countAccounts()) >= caps.maxAccounts) return fail(403, "This backup service is full and can't take a new backup.");
-
   const code = newCode();
   const token = newToken();
-  await accounts.create({
-    id: crypto.randomUUID(),
-    codeHash: await sha256Hex(normalizeCode(code)),
-    tokenHash: await sha256Hex(token),
-    createdAt: now().toISOString(),
-  });
+  const created = await accounts.create(
+    {
+      id: crypto.randomUUID(),
+      codeHash: await sha256Hex(normalizeCode(code)),
+      tokenHash: await sha256Hex(token),
+      createdAt: now().toISOString(),
+    },
+    caps.maxAccounts,
+  );
+  if (!created) return fail(403, "This backup service is full and can't take a new backup.");
   return json(201, { code, token });
 };
 
@@ -210,15 +212,18 @@ const putPhoto = async (context: SignedIn): Promise<Response> => {
   if (!body) return fail(413, "That photo is too big.");
   if ((await sha256Hex(body)) !== hash) return fail(422, "The photo didn't arrive whole. Try again.");
 
-  const [isNew] = await accounts.missingPhotos(account.id, [hash]);
-  if (isNew === undefined) return new Response(null, { status: 201 });
-  if ((await accounts.countPhotos(account.id)) >= caps.maxPhotosPerAccount)
-    return fail(403, "This backup already holds as many photos as it can.");
+  // The row first, so the cap holds under simultaneous uploads; it is taken back if the bytes can't be stored.
+  const recorded = await accounts.insertPhoto(account.id, hash, caps.maxPhotosPerAccount);
+  if (recorded === "full") return fail(403, "This backup already holds as many photos as it can.");
+  if (recorded === "exists") return new Response(null, { status: 201 });
 
   const type = request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() ?? "";
-  // The blob first, then the row: a photo is only listed as stored once its bytes are there.
-  await blobs.put(photoKey(account.id, hash), body, PHOTO_TYPES.has(type) ? type : "application/octet-stream");
-  await accounts.insertPhoto(account.id, hash);
+  await blobs
+    .put(photoKey(account.id, hash), body, PHOTO_TYPES.has(type) ? type : "application/octet-stream")
+    .catch(async (error: unknown) => {
+      await accounts.removePhoto(account.id, hash);
+      throw error;
+    });
   return new Response(null, { status: 201 });
 };
 

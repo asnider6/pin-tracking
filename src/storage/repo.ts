@@ -1,7 +1,8 @@
 import { openDB, type DBSchema } from "idb";
 import type { Pin } from "../domain/pin";
 
-export type MetaKey = "lastExportedAt" | "rate" | "displayCurrency" | "lastEntryCurrency" | "lastSeenVersion" | "collectionView";
+export type MetaKey =
+  "lastExportedAt" | "rate" | "displayCurrency" | "lastEntryCurrency" | "lastSeenVersion" | "collectionView" | "safetyNoticeSeen";
 
 export type Repo = {
   readonly listPins: () => Promise<readonly Pin[]>;

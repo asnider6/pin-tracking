@@ -35,6 +35,14 @@ const setup = (
 const chooseFile = (file: File) => userEvent.upload(screen.getByLabelText("Choose a backup file"), file);
 
 describe("BackupScreen", () => {
+  it("always explains where her pins live and how to keep them", () => {
+    setup();
+    const section = screen.getByRole("region", { name: "Where your pins live" });
+    expect(section.textContent).toMatch(/only on this device/);
+    expect(section.textContent).toMatch(/deleting the app deletes them/i);
+    expect(section.textContent).toMatch(/backup file/);
+  });
+
   it("exports a dated zip and records the export", async () => {
     const { saveFile, onExported } = setup();
     await userEvent.click(screen.getByRole("button", { name: "Export backup" }));

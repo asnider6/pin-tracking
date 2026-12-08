@@ -377,6 +377,86 @@ describe("App", () => {
     });
   });
 
+  describe("safety notice", () => {
+    const named = (name: string) => `app-${name}-${crypto.randomUUID()}`;
+
+    it("shows once for someone with pins who has never backed up", async () => {
+      const repo = await openRepo(named("a"));
+      await repo.putPins([newPin({ name: "Mickey" })]);
+      render(<App repo={repo} />);
+      expect((await screen.findByRole("alertdialog")).textContent).toMatch(/Home Screen/);
+    });
+
+    it("does not show with no pins, or after a backup", async () => {
+      const empty = await openRepo(named("b"));
+      render(<App repo={empty} />);
+      await screen.findByRole("button", { name: "+ Add pin" });
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      cleanup();
+      const backedUp = await openRepo(named("c"));
+      await backedUp.putPins([newPin({ name: "Mickey" })]);
+      await backedUp.setMeta("lastExportedAt", new Date().toISOString());
+      render(<App repo={backedUp} />);
+      await screen.findByText("Mickey");
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("closes with Got it and stays gone after the app is opened again", async () => {
+      const name = named("d");
+      const repo = await openRepo(name);
+      await repo.putPins([newPin({ name: "Mickey" })]);
+      render(<App repo={repo} />);
+      await userEvent.click(await screen.findByRole("button", { name: "Got it" }));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      cleanup();
+      render(<App repo={await openRepo(name)} />);
+      await screen.findByText("Mickey");
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("opens Backup from Back up now and stays gone after the app is opened again", async () => {
+      const name = named("e");
+      const repo = await openRepo(name);
+      await repo.putPins([newPin({ name: "Mickey" })]);
+      render(<App repo={repo} />);
+      await userEvent.click(await screen.findByRole("button", { name: "Back up now" }));
+      expect(screen.getByRole("heading", { name: "Backup" })).toBeTruthy();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      cleanup();
+      render(<App repo={await openRepo(name)} />);
+      await screen.findByText("Mickey");
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("never shows over the form", async () => {
+      const name = named("f");
+      const repo = await openRepo(name);
+      await repo.putPins([newPin({ name: "Mickey" })]);
+      await repo.setMeta("safetyNoticeSeen", "yes");
+      render(<App repo={repo} />);
+      await userEvent.click(await screen.findByText("Mickey"));
+      expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("still closes, with no error screen, when remembering that it was seen fails", async () => {
+      const repo = await openRepo(named("g"));
+      await repo.putPins([newPin({ name: "Mickey" })]);
+      const failing = {
+        ...repo,
+        setMeta: async (key: Parameters<typeof repo.setMeta>[0], value: string) => {
+          if (key === "safetyNoticeSeen") throw new Error("write failed");
+          await repo.setMeta(key, value);
+        },
+      };
+      render(<App repo={failing} />);
+      await userEvent.click(await screen.findByRole("button", { name: "Got it" }));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByText("Mickey")).toBeTruthy();
+    });
+  });
+
   it("shows the tab bar on the lists but not on the form", async () => {
     const repo = await freshRepo();
     render(<App repo={repo} />);

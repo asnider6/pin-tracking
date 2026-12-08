@@ -14,6 +14,8 @@ import { drawPinCard, drawTradeCards } from "./ui/renderScene";
 import { saveFile, saveFiles } from "./ui/saveFile";
 import { CurrencyScreen } from "./ui/CurrencyScreen";
 import { ErrorNotice } from "./ui/ErrorNotice";
+import { shouldShowSafetyNotice } from "./domain/safetyNotice";
+import { SafetyNotice } from "./ui/SafetyNotice";
 import { GotItSheet, type GotItDetails } from "./ui/GotItSheet";
 import { PinForm } from "./ui/PinForm";
 import { TabBar, type Tab } from "./ui/TabBar";
@@ -281,6 +283,20 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
     <>
       {problem !== null && <ErrorNotice message={problem} />}
       {renderScreen()}
+      {view.name === "list" &&
+        shouldShowSafetyNotice({
+          pinCount: collection.pins.length,
+          lastExportedAt: collection.lastExportedAt,
+          seen: collection.safetyNoticeSeen,
+        }) && (
+          <SafetyNotice
+            onBackup={() => {
+              void collection.markSafetyNoticeSeen().catch(() => undefined);
+              go({ name: "backup" });
+            }}
+            onDismiss={() => void collection.markSafetyNoticeSeen().catch(() => undefined)}
+          />
+        )}
       {undo !== null && view.name === "list" && tab !== "collection" && tab !== "wishlist" && (
         <p role="status" className="toast undo">
           {`Deleted “${undo.name}”`}

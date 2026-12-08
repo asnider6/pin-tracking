@@ -20,6 +20,19 @@ describe("useCollection", () => {
     expect(result.current.display).toEqual({ currency: "USD", rate: { cadPerUsd: 1.4, asOf: "2026-12-05" } });
   });
 
+  it("remembers that the safety notice was seen, across reloads", async () => {
+    const repo = await fresh();
+    const first = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(first.result.current.loaded).toBe(true));
+    expect(first.result.current.safetyNoticeSeen).toBe(false);
+    await act(() => first.result.current.markSafetyNoticeSeen());
+    expect(first.result.current.safetyNoticeSeen).toBe(true);
+    first.unmount();
+    const second = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(second.result.current.loaded).toBe(true));
+    expect(second.result.current.safetyNoticeSeen).toBe(true);
+  });
+
   it("saves, updates and removes pins and persists them", async () => {
     const repo = await fresh();
     const { result } = renderHook(() => useCollection(repo));

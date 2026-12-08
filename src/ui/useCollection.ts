@@ -14,6 +14,7 @@ type State = {
   readonly lastExportedAt: string | null;
   readonly lastSeenVersion: string;
   readonly view: CollectionView;
+  readonly safetyNoticeSeen: boolean;
 };
 
 export type Collection = {
@@ -25,6 +26,8 @@ export type Collection = {
   readonly lastExportedAt: string | null;
   readonly lastSeenVersion: string;
   readonly view: CollectionView;
+  readonly safetyNoticeSeen: boolean;
+  readonly markSafetyNoticeSeen: () => Promise<void>;
   readonly setView: (view: CollectionView) => Promise<void>;
   readonly markVersionSeen: () => Promise<void>;
   readonly setLastExportedAt: (at: string) => Promise<void>;
@@ -45,6 +48,7 @@ const initial: State = {
   lastExportedAt: null,
   lastSeenVersion: APP_VERSION,
   view: "list",
+  safetyNoticeSeen: false,
 };
 
 const upsert = (pins: readonly Pin[], pin: Pin): readonly Pin[] =>
@@ -63,8 +67,9 @@ export const useCollection = (repo: Repo): Collection => {
       repo.getMeta("lastExportedAt"),
       repo.getMeta("lastSeenVersion"),
       repo.getMeta("collectionView"),
+      repo.getMeta("safetyNoticeSeen"),
     ])
-      .then(([pins, rate, currency, entry, exported, seen, view]) => {
+      .then(([pins, rate, currency, entry, exported, seen, view, noticeSeen]) => {
         // A first install has nothing to announce, so it starts out as having seen this version.
         if (seen === null) void repo.setMeta("lastSeenVersion", APP_VERSION).catch(() => undefined);
         setState({
@@ -76,6 +81,7 @@ export const useCollection = (repo: Repo): Collection => {
           lastExportedAt: exported,
           lastSeenVersion: seen ?? APP_VERSION,
           view: parseView(view),
+          safetyNoticeSeen: noticeSeen !== null,
         });
       })
       .catch(() => setLoadError(true));
@@ -112,6 +118,10 @@ export const useCollection = (repo: Repo): Collection => {
   const markVersionSeen = useCallback(async () => {
     setState((s) => ({ ...s, lastSeenVersion: APP_VERSION }));
     await repo.setMeta("lastSeenVersion", APP_VERSION);
+  }, [repo]);
+  const markSafetyNoticeSeen = useCallback(async () => {
+    setState((s) => ({ ...s, safetyNoticeSeen: true }));
+    await repo.setMeta("safetyNoticeSeen", "yes");
   }, [repo]);
   const setRate = useCallback(
     async (rate: Rate) => {
@@ -155,6 +165,8 @@ export const useCollection = (repo: Repo): Collection => {
     lastExportedAt: state.lastExportedAt,
     lastSeenVersion: state.lastSeenVersion,
     view: state.view,
+    safetyNoticeSeen: state.safetyNoticeSeen,
+    markSafetyNoticeSeen,
     setView,
     markVersionSeen,
     setLastExportedAt,

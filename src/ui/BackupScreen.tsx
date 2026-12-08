@@ -73,6 +73,14 @@ export const BackupScreen = ({ pins, lastExportedAt, onImport, onExported, onBac
         </button>
       </header>
 
+      <section className="panel" aria-labelledby="where-title">
+        <h2 id="where-title">Where your pins live</h2>
+        <p>
+          Your pins are stored only on this device. Deleting the app deletes them, and so does changing phones. A backup file is how you get
+          them back, so save one before you do either.
+        </p>
+      </section>
+
       <section className="panel">
         <h2>Save a backup</h2>
         <p>

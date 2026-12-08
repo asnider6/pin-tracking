@@ -227,11 +227,14 @@ const putPhoto = async (context: SignedIn): Promise<Response> => {
   return new Response(null, { status: 201 });
 };
 
-const getPhoto = async ({ blobs, account, params }: SignedIn): Promise<Response> => {
-  const blob = await blobs.get(photoKey(account.id, params[0] ?? ""));
-  return blob
-    ? new Response(blob.body, { status: 200, headers: { "Content-Type": blob.type, "X-Content-Type-Options": "nosniff" } })
-    : fail(404, "That photo isn't backed up.");
+// A row without its object (the Worker stopped between recording the row and writing R2) is dropped here, so the
+// uploader's next missing-photos check lists the hash again and the photo gets sent. No extra R2 calls are needed.
+const getPhoto = async ({ accounts, blobs, account, params }: SignedIn): Promise<Response> => {
+  const hash = params[0] ?? "";
+  const blob = await blobs.get(photoKey(account.id, hash));
+  if (blob) return new Response(blob.body, { status: 200, headers: { "Content-Type": blob.type, "X-Content-Type-Options": "nosniff" } });
+  await accounts.removePhoto(account.id, hash);
+  return fail(404, "That photo isn't backed up.");
 };
 
 type Route = { readonly method: string; readonly path: RegExp; readonly run: (context: Context) => Promise<Response> };

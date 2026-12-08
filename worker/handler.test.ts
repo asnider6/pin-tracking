@@ -216,6 +216,24 @@ describe("a failed photo write", () => {
   });
 });
 
+describe("a photo row without its object", () => {
+  it("a photo row without its object heals: GET returns 404, then missing lists the hash again", async () => {
+    const s = server();
+    const { token } = await s.createAccount();
+    const accountId = (await s.accounts.findByTokenHash(sha256(new TextEncoder().encode(token))))!.id;
+    const hash = "c".repeat(64);
+    expect(await s.accounts.insertPhoto(accountId, hash, 3000)).toBe("added");
+
+    const before = await s.call("/api/photos/missing", { method: "POST", token, json: { hashes: [hash] } });
+    expect(await before.json()).toEqual({ missing: [] });
+
+    expect((await s.call(`/api/photos/${hash}`, { token })).status).toBe(404);
+
+    const after = await s.call("/api/photos/missing", { method: "POST", token, json: { hashes: [hash] } });
+    expect(await after.json()).toEqual({ missing: [hash] });
+  });
+});
+
 describe("snapshot", () => {
   it("starts empty, then moves on one version per write and refuses stale writes", async () => {
     const s = server();

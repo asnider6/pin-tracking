@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { App } from "./App";
 import { APP_VERSION } from "./changelog";
+import { buildBundle } from "./domain/bundle";
 import { newPin } from "./domain/pin";
 import { openRepo } from "./storage/repo";
 
@@ -428,13 +429,32 @@ describe("App", () => {
       expect(screen.queryByRole("alertdialog")).toBeNull();
     });
 
-    it("never shows over the form", async () => {
-      const name = named("f");
-      const repo = await openRepo(name);
-      await repo.putPins([newPin({ name: "Mickey" })]);
-      await repo.setMeta("safetyNoticeSeen", "yes");
+    it("never shows over the Backup screen, even when an import gives her pins there, and appears once she is back on the list", async () => {
+      const repo = await openRepo(named("h"));
       render(<App repo={repo} />);
-      await userEvent.click(await screen.findByText("Mickey"));
+      await userEvent.click(await screen.findByRole("button", { name: "Backup" }));
+      const bytes = await buildBundle([newPin({ name: "Imported" })]);
+      await userEvent.upload(
+        screen.getByLabelText("Choose a backup file"),
+        new File([new Uint8Array(bytes)], "backup.zip", { type: "application/zip" }),
+      );
+      await userEvent.click(await screen.findByRole("button", { name: /apply/i }));
+      expect(await screen.findByText("Import applied.")).toBeTruthy();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Done" }));
+      expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    });
+
+    it("never shows over the form", async () => {
+      const repo = await openRepo(named("f"));
+      render(<App repo={repo} />);
+      await userEvent.click(await screen.findByRole("button", { name: "+ Add pin" }));
+      await userEvent.type(screen.getByLabelText("Name"), "Mickey");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      // Saving her first pin puts her back on the list, where the notice belongs.
+      expect(await screen.findByRole("alertdialog")).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Got it" }));
+      await userEvent.click(screen.getByText("Mickey"));
       expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
       expect(screen.queryByRole("alertdialog")).toBeNull();
     });

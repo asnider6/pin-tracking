@@ -41,6 +41,8 @@ describe("BackupScreen", () => {
     expect(section.textContent).toMatch(/only on this device/);
     expect(section.textContent).toMatch(/deleting the app deletes them/i);
     expect(section.textContent).toMatch(/backup file/);
+    expect(section.textContent).toMatch(/won't move to a new phone on their own/);
+    expect(section.textContent).not.toMatch(/changing phones/);
   });
 
   it("exports a dated zip and records the export", async () => {

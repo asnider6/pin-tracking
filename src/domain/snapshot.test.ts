@@ -119,6 +119,17 @@ describe("mergeSnapshot", () => {
     expect(result.snapshot.deleted).toEqual([recent]);
   });
 
+  it("ignores a deletion older than 30 days, so the pin stays", () => {
+    const pin = at("2026-10-01T00:00:00.000Z", { name: "Kept" });
+    const stale = { id: pin.id, deletedAt: "2026-11-06T09:00:00.000Z" };
+    const result = mergeSnapshot({ pins: [pin], deleted: [] }, remoteOf([], [stale]), now);
+    expect(result.pins).toEqual([pin]);
+    expect(result.toDelete).toEqual([]);
+    expect(result.deleted).toEqual([]);
+    expect(result.snapshot.deleted).toEqual([]);
+    expect(result.snapshot.pins.map((p) => p.id)).toEqual([pin.id]);
+  });
+
   it("the uploaded snapshot never contains photo bytes", () => {
     const pin = at(t1, { photo: new Blob(["png"], { type: "image/png" }), photoHash: hashA });
     const result = mergeSnapshot({ pins: [pin], deleted: [] }, remoteOf([]), now);

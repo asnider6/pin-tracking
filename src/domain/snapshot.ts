@@ -156,7 +156,12 @@ export const mergeSnapshot = (
 ): MergeResult => {
   const localPins = latestBy(local.pins, (pin) => pin.updatedAt);
   const remotePins = latestBy(remote.pins, (pin) => pin.updatedAt);
-  const tombstones = latestBy([...local.deleted, ...remote.deleted], (tombstone) => tombstone.deletedAt);
+  // Deletions past the keep window are forgotten before matching: a stale one never removes a pin.
+  const cutoff = purgeBefore(now);
+  const tombstones = latestBy(
+    [...local.deleted, ...remote.deleted].filter((tombstone) => tombstone.deletedAt >= cutoff),
+    (tombstone) => tombstone.deletedAt,
+  );
   const pinIds = [...new Set([...local.pins, ...remote.pins].map((pin) => pin.id))];
 
   const winners = pinIds
@@ -165,8 +170,7 @@ export const mergeSnapshot = (
   const pins = winners.map((winner) => winner.pin);
   const kept = new Set(pins.map((pin) => pin.id));
 
-  const cutoff = purgeBefore(now);
-  const deleted = [...tombstones.values()].filter((tombstone) => !kept.has(tombstone.id) && tombstone.deletedAt >= cutoff);
+  const deleted = [...tombstones.values()].filter((tombstone) => !kept.has(tombstone.id));
   const toDelete = [...new Set(local.pins.map((pin) => pin.id))]
     .filter((id) => !kept.has(id))
     .map((id) => tombstones.get(id))

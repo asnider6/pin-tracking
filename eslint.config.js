@@ -46,7 +46,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["**/*.test.{ts,tsx}"],
+    files: ["**/*.test.{ts,tsx}", "worker/test/**/*.ts"],
     rules: {
       "functional/no-let": "off",
       "functional/immutable-data": "off",

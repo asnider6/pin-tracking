@@ -39,6 +39,41 @@ iPhone only reads an app's icon and name when it is added to the Home Screen, so
 
 Data stays on each device. To move pins between her phone and iPad (or to back up), use **Backup**, then **Export backup**, and **Load a backup** on the other device.
 
+## Online backup server (one-time setup, before version 3.0.3)
+
+Online backup adds a small API to the same Worker: `worker/index.ts` answers `/api/*`, and every other address is still the app's static files. It keeps accounts in a D1 database and the snapshot and photos in a private R2 bucket, both named `pin-ledger`. None of this has been run yet; each step needs Alex (it creates Cloudflare resources).
+
+1. `npx wrangler login` (once, opens a browser).
+2. `npx wrangler d1 create pin-ledger` and note the `database_id` it prints.
+3. `npx wrangler r2 bucket create pin-ledger`. In the dashboard (R2, `pin-ledger`, Settings), check that **Public access** is off and the **r2.dev** address is disabled. Every read must go through the Worker with a device token.
+4. If the account offers it, add a billing notification (Manage account, Notifications) so a surprise in usage shows up by email.
+5. Add to `wrangler.jsonc`, with the real `database_id`:
+
+   ```jsonc
+   "main": "worker/index.ts",
+   "d1_databases": [{ "binding": "DB", "database_name": "pin-ledger", "database_id": "<DATABASE_ID>", "migrations_dir": "worker/migrations" }],
+   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "pin-ledger" }],
+   "vars": {
+     "MAX_ACCOUNTS": "4",
+     "MAX_SNAPSHOT_BYTES": "5000000",
+     "MAX_PHOTO_BYTES": "1048576",
+     "MAX_PHOTOS_PER_ACCOUNT": "3000",
+     "MAX_WRITES_PER_DAY": "2000",
+     "MAX_FAILED_SIGN_INS_PER_HOUR": "10",
+     "MAX_ACCOUNT_CREATIONS_PER_IP_PER_DAY": "3",
+   },
+   ```
+
+   and inside `"assets"`: `"binding": "ASSETS"` and `"run_worker_first": ["/api/*"]`. The caps are `vars`, so they can change without a code change (edit, push).
+
+6. In Workers Builds (Settings, Build), change the deploy command to `npx wrangler d1 migrations apply pin-ledger --remote && npx wrangler deploy`, so each deploy applies new migrations first. The non-production deploy command stays `npx wrangler versions upload`.
+7. Try it locally before pushing: `npx wrangler d1 migrations apply pin-ledger --local`, `npm run build`, `npx wrangler dev`, then `curl -X POST localhost:8787/api/accounts -H 'Content-Type: application/json' -d '{}'` returns a code and a token.
+8. Push. When the deploy finishes, `curl https://pins.urheim.net/api/nope` returns `{"error":"Not found."}` with status 404, and the app still loads.
+
+### A new code for an account
+
+If her code is lost or someone else has seen it: find the account's id (`npx wrangler d1 execute pin-ledger --remote --command "SELECT id, created_at FROM accounts"`), then run `npm run admin:new-code -- <accountId>`. It changes nothing itself: it prints a new code and the `wrangler d1 execute` command that swaps the stored code hash (and an optional one that signs every device out). Run the command, then give her the new code. Only the SHA-256 of a code is ever stored, so an old code can't be looked up, only replaced.
+
 ## Real-device checklist
 
 Run these on an actual iPhone and iPad. Record the date, device and iOS version, and the result next to each item.

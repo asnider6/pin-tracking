@@ -23,8 +23,12 @@ export default defineConfig({
           { src: "icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
-      workbox: { globPatterns: ["**/*.{js,css,html,woff2,png,svg,webmanifest}"] },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,woff2,png,svg,webmanifest}"],
+        // The backup API is never the app shell and is never cached: it always goes to the network.
+        navigateFallbackDenylist: [/^\/api\//],
+      },
     }),
   ],
-  test: { include: ["src/**/*.test.{ts,tsx}"], environment: "node" },
+  test: { include: ["src/**/*.test.{ts,tsx}", "worker/**/*.test.ts"], environment: "node" },
 });

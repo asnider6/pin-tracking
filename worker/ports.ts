@@ -1,0 +1,36 @@
+/** What the handler needs from storage. The Worker wires these to D1 and R2; tests wire them to SQLite in memory and a Map. */
+
+export type Account = { readonly id: string; readonly version: number };
+
+export type Accounts = {
+  /** Adds an account and its first device in one step. */
+  readonly create: (account: {
+    readonly id: string;
+    readonly codeHash: string;
+    readonly tokenHash: string;
+    readonly createdAt: string;
+  }) => Promise<void>;
+  readonly findByCodeHash: (codeHash: string) => Promise<Account | null>;
+  readonly addDevice: (device: { readonly tokenHash: string; readonly accountId: string; readonly createdAt: string }) => Promise<void>;
+  readonly findByTokenHash: (tokenHash: string) => Promise<Account | null>;
+  readonly removeDevice: (tokenHash: string) => Promise<void>;
+  /** Moves the account from `expected` to `expected + 1`. False when another device got there first. */
+  readonly compareAndSetVersion: (accountId: string, expected: number) => Promise<boolean>;
+  readonly countAccounts: () => Promise<number>;
+  readonly countPhotos: (accountId: string) => Promise<number>;
+  readonly insertPhoto: (accountId: string, hash: string) => Promise<void>;
+  /** The hashes in `hashes` this account has not stored yet, in the order given. */
+  readonly missingPhotos: (accountId: string, hashes: readonly string[]) => Promise<readonly string[]>;
+  /** Counts one more hit for `key` in `window`; false once the count is over `limit`. */
+  readonly bump: (key: string, window: string, limit: number) => Promise<boolean>;
+  /** The hits counted so far for `key` in `window`. */
+  readonly hits: (key: string, window: string) => Promise<number>;
+};
+
+export type Blob = { readonly body: ArrayBuffer; readonly type: string };
+
+export type Blobs = {
+  readonly get: (key: string) => Promise<Blob | null>;
+  readonly put: (key: string, body: ArrayBuffer, type: string) => Promise<void>;
+  readonly has: (key: string) => Promise<boolean>;
+};

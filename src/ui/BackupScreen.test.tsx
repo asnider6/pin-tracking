@@ -27,6 +27,8 @@ const setup = (
       onImport={onImport}
       onExported={onExported}
       onBack={() => {}}
+      deletedCount={0}
+      onRecentlyDeleted={() => {}}
       saveFile={overrides.saveFile ?? saveFile}
     />,
   );

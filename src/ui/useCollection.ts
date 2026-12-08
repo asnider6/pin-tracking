@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { APP_VERSION } from "../changelog";
 import { parseView, type CollectionView, type DisplayContext } from "../domain/collection";
+import { purgeBefore } from "../domain/deleted";
 import { defaultRate, isValidRate, parseStoredRate, type Rate } from "../domain/currency";
 import type { Currency, Pin } from "../domain/pin";
 import type { DeletedPin, Repo } from "../storage/repo";
@@ -66,17 +67,23 @@ export const useCollection = (repo: Repo): Collection => {
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
-    void Promise.all([
-      repo.listPins(),
-      repo.listDeleted(),
-      repo.getMeta("rate"),
-      repo.getMeta("displayCurrency"),
-      repo.getMeta("lastEntryCurrency"),
-      repo.getMeta("lastExportedAt"),
-      repo.getMeta("lastSeenVersion"),
-      repo.getMeta("collectionView"),
-      repo.getMeta("safetyNoticeSeen"),
-    ])
+    // Forgetting old deleted pins is housekeeping: if it fails they are just kept a little longer.
+    void repo
+      .purgeDeleted(purgeBefore(new Date()))
+      .catch(() => undefined)
+      .then(() =>
+        Promise.all([
+          repo.listPins(),
+          repo.listDeleted(),
+          repo.getMeta("rate"),
+          repo.getMeta("displayCurrency"),
+          repo.getMeta("lastEntryCurrency"),
+          repo.getMeta("lastExportedAt"),
+          repo.getMeta("lastSeenVersion"),
+          repo.getMeta("collectionView"),
+          repo.getMeta("safetyNoticeSeen"),
+        ]),
+      )
       .then(([pins, deleted, rate, currency, entry, exported, seen, view, noticeSeen]) => {
         // A first install has nothing to announce, so it starts out as having seen this version.
         if (seen === null) void repo.setMeta("lastSeenVersion", APP_VERSION).catch(() => undefined);

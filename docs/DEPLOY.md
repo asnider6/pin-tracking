@@ -66,6 +66,7 @@ Run these on an actual iPhone and iPad. Record the date, device and iOS version,
 - [ ] Version 2.6.1: with more than 12 pins For trade, Share as image offers all the pictures in a single share sheet. Delete a pin from the Trade tab and the Undo message appears.
 - [ ] Version 3.0.0: on a real iPhone with at least one pin and no backup made, the safety notice shows once. "Back up now" opens Backup, "Got it" closes it, and it never comes back after either. The Backup screen has the "Where your pins live" box.
 - [ ] Version 3.0.1: after updating, every pin and photo is still there (count them before updating), Undo still works, and loading a backup still adds pins.
+- [ ] Version 3.0.2: delete a pin, wait past the Undo, close and reopen the app, then Backup, Recently deleted shows it with days left. Put back returns it to its tab with its photo and the "Put back" message.
 
 ### Results
 

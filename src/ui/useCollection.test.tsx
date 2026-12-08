@@ -77,6 +77,21 @@ describe("useCollection", () => {
     expect(result.current.pins.map((p) => p.name)).toEqual(["Added elsewhere"]);
   });
 
+  it("purges deleted pins older than 30 days on load and keeps newer ones", async () => {
+    const repo = await fresh();
+    const [old, recent] = [newPin({ name: "Old" }), newPin({ name: "Recent" })];
+    const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    await repo.putPins([old, recent]);
+    await repo.deletePins([
+      { id: old.id, deletedAt: daysAgo(31) },
+      { id: recent.id, deletedAt: daysAgo(29) },
+    ]);
+    const { result } = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.deleted.map((d) => d.pin.name)).toEqual(["Recent"]);
+    expect((await repo.listDeleted()).map((d) => d.pin.name)).toEqual(["Recent"]);
+  });
+
   it("remembers the display currency", async () => {
     const repo = await fresh();
     const { result } = renderHook(() => useCollection(repo));

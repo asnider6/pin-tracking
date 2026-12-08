@@ -7,10 +7,10 @@ import { DeleteDialog } from "./DeleteDialog";
 afterEach(cleanup);
 
 describe("DeleteDialog", () => {
-  it("names the pin and says it can be undone for 10 seconds", () => {
+  it("names the pin and says how long it can be undone or put back", () => {
     render(<DeleteDialog pinName="Stitch Pirate" onConfirm={() => {}} onCancel={() => {}} />);
     expect(screen.getByRole("alertdialog").textContent).toContain("Delete “Stitch Pirate”?");
-    expect(screen.getByText(/undo this for 10 seconds/)).toBeTruthy();
+    expect(screen.getByText("You can undo this for 10 seconds, or put it back from Recently deleted for 30 days.")).toBeTruthy();
   });
 
   it("confirms or cancels", async () => {

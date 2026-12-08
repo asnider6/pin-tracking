@@ -6,6 +6,7 @@ import type { Repo } from "./storage/repo";
 import { CollectionScreen } from "./ui/CollectionScreen";
 import { backupNudge } from "./domain/backup";
 import { BackupScreen } from "./ui/BackupScreen";
+import { RecentlyDeletedScreen } from "./ui/RecentlyDeletedScreen";
 import { SetsScreen } from "./ui/SetsScreen";
 import { StatsScreen } from "./ui/StatsScreen";
 import { TradeScreen } from "./ui/TradeScreen";
@@ -27,6 +28,7 @@ import { useCollection } from "./ui/useCollection";
 type View =
   | { readonly name: "list" }
   | { readonly name: "backup" }
+  | { readonly name: "deleted" }
   | { readonly name: "currency" }
   | { readonly name: "whatsnew" }
   | { readonly name: "form"; readonly pin: Pin | null; readonly stored: boolean; readonly fresh?: boolean };
@@ -122,6 +124,26 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
           onImport={collection.replaceAll}
           onExported={collection.setLastExportedAt}
           onBack={toList}
+          deletedCount={collection.deleted.length}
+          onRecentlyDeleted={() => go({ name: "deleted" })}
+        />
+      );
+    }
+
+    if (view.name === "deleted") {
+      return (
+        <RecentlyDeletedScreen
+          deleted={collection.deleted}
+          now={new Date()}
+          onPutBack={(pin) =>
+            void attempt(() => collection.restore(pin), "Couldn't put that pin back. Try again.").then((ok) => {
+              if (!ok) return;
+              toList();
+              followTab(pin);
+              setJustAdded(`Put back “${pin.name}”`);
+            })
+          }
+          onBack={() => go({ name: "backup" })}
         />
       );
     }

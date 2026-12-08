@@ -259,6 +259,22 @@ describe("App", () => {
       expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     });
 
+    it("puts a deleted pin back from Backup, Recently deleted, with its photo, on its tab", async () => {
+      const repo = await freshRepo();
+      await repo.putPins([newPin({ name: "Mickey", photo: new Blob(["picture"], { type: "image/jpeg" }) })]);
+      render(<App repo={repo} undoMs={50} />);
+      await openAndDelete("Mickey");
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
+      await userEvent.click(screen.getByRole("button", { name: "Backup" }));
+      await userEvent.click(screen.getByRole("button", { name: "Recently deleted (1)" }));
+      await userEvent.click(screen.getByRole("button", { name: "Put back" }));
+      expect(await screen.findByText("Mickey")).toBeTruthy();
+      expect((await screen.findByRole("status")).textContent).toContain("Put back “Mickey”");
+      const [back] = await repo.listPins();
+      expect(await back?.photo?.text()).toBe("picture");
+      expect(await repo.listDeleted()).toEqual([]);
+    });
+
     it("Undo puts the pin back with a newer timestamp than the delete", async () => {
       const repo = await freshRepo();
       await repo.putPins([newPin({ name: "Mickey" })]);

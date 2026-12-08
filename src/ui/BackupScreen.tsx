@@ -10,6 +10,8 @@ type Props = {
   readonly onImport: (merged: readonly Pin[]) => Promise<void>;
   readonly onExported: (at: string) => Promise<void>;
   readonly onBack: () => void;
+  readonly deletedCount: number;
+  readonly onRecentlyDeleted: () => void;
   readonly saveFile?: (blob: Blob, filename: string) => Promise<boolean>;
 };
 
@@ -24,7 +26,16 @@ const pad = (n: number): string => String(n).padStart(2, "0");
 const localDate = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const summaryText = (s: ImportSummary): string => `${s.added} added, ${s.updated} updated, ${s.unchanged} unchanged`;
 
-export const BackupScreen = ({ pins, lastExportedAt, onImport, onExported, onBack, saveFile = defaultSaveFile }: Props) => {
+export const BackupScreen = ({
+  pins,
+  lastExportedAt,
+  onImport,
+  onExported,
+  onBack,
+  deletedCount,
+  onRecentlyDeleted,
+  saveFile = defaultSaveFile,
+}: Props) => {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -79,6 +90,9 @@ export const BackupScreen = ({ pins, lastExportedAt, onImport, onExported, onBac
           Your pins are stored only on this device. Deleting the app deletes them, and they won't move to a new phone on their own. A backup
           file is how you get them back, so save one before you delete the app or change phones.
         </p>
+        <button type="button" onClick={onRecentlyDeleted}>
+          Recently deleted ({deletedCount})
+        </button>
       </section>
 
       <section className="panel">

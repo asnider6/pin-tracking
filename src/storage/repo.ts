@@ -3,7 +3,16 @@ import type { Pin } from "../domain/pin";
 import { sha256Hex } from "./hash";
 
 export type MetaKey =
-  "lastExportedAt" | "rate" | "displayCurrency" | "lastEntryCurrency" | "lastSeenVersion" | "collectionView" | "safetyNoticeSeen";
+  | "lastExportedAt"
+  | "rate"
+  | "displayCurrency"
+  | "lastEntryCurrency"
+  | "lastSeenVersion"
+  | "collectionView"
+  | "safetyNoticeSeen"
+  | "syncToken"
+  | "syncCode"
+  | "lastSyncedAt";
 
 /** A pin she deleted, kept so it can be put back. */
 export type DeletedPin = { readonly pin: Pin; readonly deletedAt: string };

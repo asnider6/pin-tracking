@@ -17,12 +17,20 @@ export type MetaKey =
 /** A pin she deleted, kept so it can be put back. */
 export type DeletedPin = { readonly pin: Pin; readonly deletedAt: string };
 
+/** A write that only applies if the stored pin is still the one the caller read: `null` means no pin with this id is stored. */
+export type ConditionalPut = { readonly pin: Pin; readonly expectedUpdatedAt: string | null };
+export type ConditionalDelete = { readonly id: string; readonly deletedAt: string; readonly expectedUpdatedAt: string };
+
 export type Repo = {
   readonly listPins: () => Promise<readonly Pin[]>;
   /** Saves the pins (computing each photo's hash) and removes any deleted entry with the same id, in one transaction. */
   readonly putPins: (pins: readonly Pin[]) => Promise<void>;
   /** Moves existing pins to the deleted store; unknown ids are ignored. */
   readonly deletePins: (entries: readonly { readonly id: string; readonly deletedAt: string }[]) => Promise<void>;
+  /** Like putPins, but skips each pin whose stored updatedAt isn't `expectedUpdatedAt`: it was edited after the caller read it. */
+  readonly putPinsIf: (entries: readonly ConditionalPut[]) => Promise<void>;
+  /** Like deletePins, but skips each pin edited since the caller read it. */
+  readonly deletePinsIf: (entries: readonly ConditionalDelete[]) => Promise<void>;
   readonly listDeleted: () => Promise<readonly DeletedPin[]>;
   /** Forgets deleted pins whose deletedAt is before the given ISO timestamp. */
   readonly purgeDeleted: (before: string) => Promise<void>;
@@ -90,6 +98,31 @@ export const openRepo = async (name = "pin-ledger", handlers: { readonly onBlock
         ...entries.map(async ({ id, deletedAt }) => {
           const pin = await tx.objectStore("pins").get(id);
           if (pin === undefined) return;
+          await Promise.all([tx.objectStore("deleted").put({ pin, deletedAt }), tx.objectStore("pins").delete(id)]);
+        }),
+        tx.done,
+      ]);
+    },
+    putPinsIf: async (entries) => {
+      const stored = await Promise.all(
+        entries.map(async ({ pin, expectedUpdatedAt }) => ({ pin: await toStored(pin), expectedUpdatedAt })),
+      );
+      const tx = db.transaction(["pins", "deleted"], "readwrite");
+      await Promise.all([
+        ...stored.map(async ({ pin, expectedUpdatedAt }) => {
+          const current = await tx.objectStore("pins").get(pin.id);
+          if ((current?.updatedAt ?? null) !== expectedUpdatedAt) return;
+          await Promise.all([tx.objectStore("pins").put(pin), tx.objectStore("deleted").delete(pin.id)]);
+        }),
+        tx.done,
+      ]);
+    },
+    deletePinsIf: async (entries) => {
+      const tx = db.transaction(["pins", "deleted"], "readwrite");
+      await Promise.all([
+        ...entries.map(async ({ id, deletedAt, expectedUpdatedAt }) => {
+          const pin = await tx.objectStore("pins").get(id);
+          if (pin === undefined || pin.updatedAt !== expectedUpdatedAt) return;
           await Promise.all([tx.objectStore("deleted").put({ pin, deletedAt }), tx.objectStore("pins").delete(id)]);
         }),
         tx.done,

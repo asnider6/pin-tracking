@@ -63,7 +63,7 @@ const serverPins = (server: Server) => {
 const identityShrink = async (blob: Blob) => blob;
 const device = async (server: Server, shrink: (blob: Blob) => Promise<Blob | null> = identityShrink) => {
   const repo = await openRepo(`test-${crypto.randomUUID()}`);
-  return { repo, sync: (api: SyncApi = apiFor(server)) => syncOnce({ repo, api, now: () => NOW, shrink }) };
+  return { repo, sync: (api: SyncApi = apiFor(server), using: Repo = repo) => syncOnce({ repo: using, api, now: () => NOW, shrink }) };
 };
 
 const summary = async (repo: Repo) =>
@@ -177,6 +177,7 @@ describe("syncOnce", () => {
     const steps = [
       ["3", "getSnapshot"],
       ["5", "missingPhotos"],
+      ["5b", "putPhoto"],
       ["6", "putSnapshot"],
       ["7", "getPhoto"],
     ] as const;
@@ -326,5 +327,180 @@ describe("syncOnce", () => {
     await a.repo.putPins([pin("Stitch", { photo: jpeg("stitch-bytes") })]);
     expect(await a.sync()).toMatchObject({ ok: true });
     expect(serverPins(server)[0]?.photoHash).toBe(await hashOf("stitch-bytes"));
+  });
+
+  describe("a photo the server won't take", () => {
+    const refusing = (server: Server) => failing(apiFor(server), "putPhoto", syncError("server", "Too many changes backed up today."));
+
+    it("still backs up the pins and counts the photo, keeping the pin's photo hash", async () => {
+      const server = newServer();
+      const a = await device(server);
+      await a.repo.putPins([pin("Stitch", { photo: jpeg("stitch-bytes") })]);
+
+      const outcome = await a.sync(refusing(server));
+
+      expect(outcome).toMatchObject({ ok: true, skippedPhotos: 1 });
+      expect(serverPins(server).map((p) => [p.name, p.photoHash])).toEqual([["Stitch", await hashOf("stitch-bytes")]]);
+      expect((await a.repo.listPins())[0]?.photoHash).toBe(await hashOf("stitch-bytes"));
+      expect(await a.repo.getMeta("lastSyncedAt")).toBe(NOW.toISOString());
+    });
+
+    it("sends the photo on a later sync", async () => {
+      const server = newServer();
+      const a = await device(server);
+      await a.repo.putPins([pin("Stitch", { photo: jpeg("stitch-bytes") })]);
+      await a.sync(refusing(server));
+
+      expect(await a.sync()).toMatchObject({ ok: true, skippedPhotos: 0 });
+      expect([...server.photos.keys()]).toEqual([await hashOf("stitch-bytes")]);
+    });
+
+    it("lets another device wait for the photo without the pin flip-flopping between them", async () => {
+      const server = newServer();
+      const a = await device(server);
+      const b = await device(server);
+      await a.repo.putPins([pin("Stitch", { photo: jpeg("stitch-bytes") })]);
+      await a.sync(refusing(server));
+
+      await b.sync();
+      expect((await b.repo.listPins())[0]).toMatchObject({ name: "Stitch", photo: null, photoHash: await hashOf("stitch-bytes") });
+
+      await a.sync(); // the photo finally goes up
+      await b.sync();
+      expect(await (await b.repo.listPins())[0]?.photo?.text()).toBe("stitch-bytes");
+
+      const puts = server.puts;
+      await a.sync();
+      await b.sync();
+      expect(server.puts).toBe(puts); // nothing keeps changing the snapshot
+      expect(await (await a.repo.listPins())[0]?.photo?.text()).toBe("stitch-bytes");
+    });
+
+    it("keeps a pin's photo hash when it can't be shrunk, rather than publishing a version with no photo", async () => {
+      const server = newServer();
+      const a = await device(server, async () => null);
+      const big = new Blob([new Uint8Array(MIB + 1)], { type: "image/jpeg" });
+      await a.repo.putPins([pin("Big", { photo: big })]);
+      await a.sync();
+
+      expect(serverPins(server)[0]?.photoHash).toBe((await a.repo.listPins())[0]?.photoHash);
+      expect(server.photos.size).toBe(0);
+    });
+  });
+
+  it("doesn't upload the snapshot when nothing changed", async () => {
+    const server = newServer();
+    const a = await device(server);
+    await a.repo.putPins([pin("Mine", { photo: jpeg("bytes") })]);
+    await a.sync();
+    expect(server.puts).toBe(1);
+
+    expect(await a.sync()).toMatchObject({ ok: true, changedLocally: false });
+    expect(server.puts).toBe(1);
+
+    const b = await device(server);
+    await b.sync(); // downloads; the merged snapshot equals what is online
+    expect(server.puts).toBe(1);
+
+    await a.repo.putPins([pin("Another")]);
+    await a.sync();
+    expect(server.puts).toBe(2);
+  });
+
+  describe("an edit made while a sync is running", () => {
+    const LATER = "2026-12-08T11:59:00.000Z";
+    /**
+     * Plays the user's edit after the sync has listed pins and deletions but before it writes the merge: the sync reads
+     * the deletions right after the pins, so this hooks that read, once.
+     */
+    const editingAfterRead = (repo: Repo, edit: () => Promise<void>): Repo => {
+      const state = { done: false };
+      return {
+        ...repo,
+        listDeleted: async () => {
+          const deleted = await repo.listDeleted();
+          if (!state.done) {
+            state.done = true;
+            await edit();
+          }
+          return deleted;
+        },
+      };
+    };
+
+    it("isn't overwritten by an older remote version", async () => {
+      const server = newServer();
+      const original = pin("Original");
+      const other = await device(server);
+      await other.repo.putPins([{ ...original, name: "Remote edit", updatedAt: "2026-12-05T10:00:00.000Z" }]);
+      await other.sync();
+      const a = await device(server);
+      await a.repo.putPins([original]);
+
+      await a.sync(
+        apiFor(server),
+        editingAfterRead(a.repo, () => a.repo.putPins([{ ...original, name: "My edit", updatedAt: LATER }])),
+      );
+      expect((await a.repo.listPins())[0]?.name).toBe("My edit");
+
+      await a.sync(); // the next sync uploads it
+      expect(serverPins(server)[0]?.name).toBe("My edit");
+    });
+
+    it("isn't deleted by another device's older deletion", async () => {
+      const server = newServer();
+      const original = pin("Original");
+      server.snapshot = JSON.stringify(toSnapshot([], [{ id: original.id, deletedAt: "2026-12-05T10:00:00.000Z" }]));
+      server.version = 1;
+      const a = await device(server);
+      await a.repo.putPins([original]);
+
+      await a.sync(
+        apiFor(server),
+        editingAfterRead(a.repo, () => a.repo.putPins([{ ...original, name: "My edit", updatedAt: LATER }])),
+      );
+
+      expect((await a.repo.listPins()).map((p) => p.name)).toEqual(["My edit"]);
+      expect(await a.repo.listDeleted()).toEqual([]);
+    });
+
+    it("isn't overwritten by a photo download", async () => {
+      const server = newServer();
+      const seed = await device(server);
+      const shared = pin("Shared", { photo: jpeg("shared-bytes") });
+      await seed.repo.putPins([shared]);
+      await seed.sync();
+      const a = await device(server);
+      await a.repo.putPins([{ ...shared, photo: null, photoHash: await hashOf("shared-bytes") }]);
+      const base = apiFor(server);
+      const editing: SyncApi = {
+        ...base,
+        getPhoto: async (hash) => {
+          const blob = await base.getPhoto(hash);
+          await a.repo.putPins([{ ...shared, photo: null, photoHash: await hashOf("shared-bytes"), name: "My edit", updatedAt: LATER }]);
+          return blob;
+        },
+      };
+
+      await a.sync(editing);
+      expect((await a.repo.listPins())[0]).toMatchObject({ name: "My edit", photo: null });
+
+      await a.sync(); // the photo still arrives next time
+      expect(await (await a.repo.listPins())[0]?.photo?.text()).toBe("shared-bytes");
+    });
+
+    it("isn't overwritten by a photo shrink", async () => {
+      const server = newServer();
+      const big = pin("Big", { photo: new Blob([new Uint8Array(MIB + 1)], { type: "image/jpeg" }) });
+      const a = await device(server, async () => {
+        await a.repo.putPins([{ ...big, name: "My edit", updatedAt: LATER }]);
+        return jpeg("small");
+      });
+      await a.repo.putPins([big]);
+
+      await a.sync();
+
+      expect((await a.repo.listPins())[0]).toMatchObject({ name: "My edit", updatedAt: LATER });
+    });
   });
 });

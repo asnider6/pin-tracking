@@ -147,4 +147,68 @@ describe("repo", () => {
     await repo.setMeta("lastExportedAt", "2026-12-06T00:00:00.000Z");
     expect(await repo.getMeta("lastExportedAt")).toBe("2026-12-06T00:00:00.000Z");
   });
+
+  describe("conditional writes, for a sync that must not overwrite an edit made meanwhile", () => {
+    const OLD = "2026-12-01T10:00:00.000Z";
+    const EDITED = "2026-12-02T10:00:00.000Z";
+
+    it("putPinsIf writes a pin whose stored updatedAt is the one the caller read", async () => {
+      const repo = await fresh();
+      const pin = newPin({ name: "Before", updatedAt: OLD });
+      await repo.putPins([pin]);
+      await repo.putPinsIf([{ pin: { ...pin, name: "After", updatedAt: EDITED }, expectedUpdatedAt: OLD }]);
+      expect((await repo.listPins())[0]?.name).toBe("After");
+    });
+
+    it("putPinsIf skips a pin edited since, and still writes the others", async () => {
+      const repo = await fresh();
+      const edited = newPin({ name: "Edited since", updatedAt: EDITED });
+      const untouched = newPin({ name: "Untouched", updatedAt: OLD });
+      await repo.putPins([edited, untouched]);
+      await repo.putPinsIf([
+        { pin: { ...edited, name: "Stale overwrite", updatedAt: "2026-12-03T00:00:00.000Z" }, expectedUpdatedAt: OLD },
+        { pin: { ...untouched, name: "Updated" }, expectedUpdatedAt: OLD },
+      ]);
+      const names = Object.fromEntries((await repo.listPins()).map((p) => [p.id, p.name]));
+      expect(names[edited.id]).toBe("Edited since");
+      expect(names[untouched.id]).toBe("Updated");
+    });
+
+    it("putPinsIf with null only writes a pin that isn't there", async () => {
+      const repo = await fresh();
+      const there = newPin({ name: "There" });
+      const fresh1 = newPin({ name: "New" });
+      await repo.putPins([there]);
+      await repo.putPinsIf([
+        { pin: { ...there, name: "Overwrite" }, expectedUpdatedAt: null },
+        { pin: fresh1, expectedUpdatedAt: null },
+      ]);
+      expect((await repo.listPins()).map((p) => p.name).toSorted()).toEqual(["New", "There"]);
+    });
+
+    it("putPinsIf computes the photo hash like putPins", async () => {
+      const repo = await fresh();
+      const pin = newPin({ updatedAt: OLD });
+      await repo.putPinsIf([{ pin: { ...pin, photo: new Blob(["abc"], { type: "image/jpeg" }) }, expectedUpdatedAt: null }]);
+      expect((await repo.listPins())[0]?.photoHash).toBe(await sha256Hex(new TextEncoder().encode("abc")));
+    });
+
+    it("deletePinsIf moves a pin that is unchanged to the deleted store", async () => {
+      const repo = await fresh();
+      const pin = newPin({ updatedAt: OLD });
+      await repo.putPins([pin]);
+      await repo.deletePinsIf([{ id: pin.id, deletedAt: "2026-12-05T00:00:00.000Z", expectedUpdatedAt: OLD }]);
+      expect(await repo.listPins()).toEqual([]);
+      expect((await repo.listDeleted()).map((entry) => entry.pin.id)).toEqual([pin.id]);
+    });
+
+    it("deletePinsIf leaves a pin edited since", async () => {
+      const repo = await fresh();
+      const pin = newPin({ updatedAt: EDITED });
+      await repo.putPins([pin]);
+      await repo.deletePinsIf([{ id: pin.id, deletedAt: "2026-12-05T00:00:00.000Z", expectedUpdatedAt: OLD }]);
+      expect((await repo.listPins()).map((p) => p.id)).toEqual([pin.id]);
+      expect(await repo.listDeleted()).toEqual([]);
+    });
+  });
 });

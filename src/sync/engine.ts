@@ -19,16 +19,23 @@ export type SyncOutcome =
       /** Photos that stayed on this device only: too big to shrink, or refused by the server. They go up on a later sync. */
       readonly skippedPhotos: number;
     }
-  | { readonly ok: false; readonly reason: SyncErrorKind | "unsupported"; readonly message: string };
+  | { readonly ok: false; readonly reason: SyncErrorKind | Unreadable; readonly message: string };
 
 /** The server refuses photos over this many bytes. */
 const MAX_PHOTO_BYTES = 1_048_576;
 /** Uploading the snapshot can lose a race with another device; re-merge and try again this many times in all. */
 const MAX_ATTEMPTS = 3;
 
+/** The online copy can't be used: written by a newer app, or damaged. Either way this device leaves it alone. */
+type Unreadable = "unsupported" | "unreadable";
+
 const EMPTY: Snapshot = { format: 1, pins: [], deleted: [] };
 
-const UNSUPPORTED_MESSAGE = "Online backup was saved by a newer version of this app. Update this app to keep backing up.";
+const UNREADABLE_MESSAGES: Readonly<Record<Unreadable, string>> = {
+  unsupported: "Online backup was saved by a newer version of this app. Update this app to keep backing up.",
+  // Most likely also a newer app (same format number, changed fields). Overwriting it could wipe the only copy of other devices' pins.
+  unreadable: "Online backup couldn't be read, so it was left as it is. Update this app, then try again.",
+};
 
 // Every write to this device's pins is conditional on the pin being unchanged since the sync read it, so an edit made while a
 // sync is running is never overwritten by an older copy; a skipped write simply gets picked up by the next sync.
@@ -102,11 +109,12 @@ type Pass = { readonly startedAt: Date; readonly attempt: number; readonly chang
 type Merged = { readonly changedLocally: boolean; readonly skipped: number };
 
 /** Steps 3 to 6, repeated when another device's upload gets in first. */
-const mergeAndUpload = async (deps: SyncDeps, pass: Pass): Promise<Merged | "unsupported"> => {
+const mergeAndUpload = async (deps: SyncDeps, pass: Pass): Promise<Merged | Unreadable> => {
   const { repo, api } = deps;
   const remote = await api.getSnapshot();
   const parsed = remote.text === null ? null : parseSnapshot(remote.text);
   if (parsed === "unsupported") return "unsupported";
+  if (remote.text !== null && parsed === null) return "unreadable";
 
   const local = await repo.listPins();
   const result = mergeSnapshot({ pins: local, deleted: await tombstonesOf(repo) }, parsed ?? EMPTY, pass.startedAt);
@@ -149,7 +157,7 @@ const run = async (deps: SyncDeps): Promise<SyncOutcome> => {
   const startedAt = deps.now();
   const prepared = await preparePhotos(deps.repo, deps.shrink);
   const merged = await mergeAndUpload(deps, { startedAt, attempt: 1, changed: prepared });
-  if (merged === "unsupported") return { ok: false, reason: "unsupported", message: UNSUPPORTED_MESSAGE };
+  if (typeof merged === "string") return { ok: false, reason: merged, message: UNREADABLE_MESSAGES[merged] };
   const downloaded = await downloadPendingPhotos(deps);
   await deps.repo.setMeta("lastSyncedAt", startedAt.toISOString());
   return {

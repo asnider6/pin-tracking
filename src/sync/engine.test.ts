@@ -310,15 +310,21 @@ describe("syncOnce", () => {
     expect(await a.repo.getMeta("lastSyncedAt")).toBeNull();
   });
 
-  it("treats a malformed snapshot as empty and writes a good one over it", async () => {
+  it("stops with reason unreadable on a malformed snapshot, and changes nothing", async () => {
     const server = newServer();
     server.snapshot = "not json";
     server.version = 2;
     const a = await device(server);
     await a.repo.putPins([pin("Mine")]);
+    const before = await summary(a.repo);
 
-    expect(await a.sync()).toMatchObject({ ok: true });
-    expect(serverPins(server).map((p) => p.name)).toEqual(["Mine"]);
+    const outcome = await a.sync();
+
+    expect(outcome).toMatchObject({ ok: false, reason: "unreadable" });
+    expect(server.puts).toBe(0);
+    expect(server.snapshot).toBe("not json");
+    expect(await summary(a.repo)).toEqual(before);
+    expect(await a.repo.getMeta("lastSyncedAt")).toBeNull();
   });
 
   it("fills in a missing photo hash before uploading", async () => {

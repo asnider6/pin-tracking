@@ -68,7 +68,7 @@ Online backup adds a small API to the same Worker: `worker/index.ts` answers `/a
 
 6. In Workers Builds (Settings, Build), change the deploy command to `npx wrangler d1 migrations apply pin-ledger --remote && npx wrangler deploy`, so each deploy applies new migrations first. The non-production deploy command stays `npx wrangler versions upload`.
 7. Try it locally before pushing: `npx wrangler d1 migrations apply pin-ledger --local`, `npm run build`, `npx wrangler dev`, then `curl -X POST localhost:8787/api/accounts -H 'Content-Type: application/json' -d '{}'` returns a code and a token.
-8. Push. When the deploy finishes, `curl https://pins.urheim.net/api/nope` returns `{"error":"Not found."}` with status 404, and the app still loads.
+8. Push. When the deploy finishes, `curl https://pins.urheim.net/api/nope` returns `{"error":"Not found."}` with status 404, and the app still loads. Then, with a device token from step 7's kind of call (made against the live address), `curl -sI -H 'Accept-Encoding: gzip, br' -H 'Authorization: Bearer <token>' https://pins.urheim.net/api/snapshot` shows the ETag. The app copes with `W/"v1"` (Cloudflare marks it weak when it compresses), but anything other than `"vN"` or `W/"vN"` means syncing will keep failing.
 
 ### A new code for an account
 

@@ -41,6 +41,24 @@ describe("syncNudge", () => {
     expect(syncNudge({ status: "failed", pending: 1 })).toBe("Not backed up yet (1 change). Open the app with a connection to back up.");
   });
 
+  it("asks to open the app with a connection when the failure was the network", () => {
+    expect(syncNudge({ status: "failed", pending: 2, reason: "offline" })).toBe(
+      "Not backed up yet (2 changes). Open the app with a connection to back up.",
+    );
+  });
+
+  it("asks to update the app when the online copy can't be used", () => {
+    const update = "Not backed up yet (2 changes). Update this app to keep backing up.";
+    expect(syncNudge({ status: "failed", pending: 2, reason: "unsupported" })).toBe(update);
+    expect(syncNudge({ status: "failed", pending: 2, reason: "unreadable" })).toBe(update);
+  });
+
+  it("points to Backup when the server refused", () => {
+    expect(syncNudge({ status: "failed", pending: 1, reason: "server" })).toBe(
+      "Not backed up yet (1 change). See Backup for what went wrong.",
+    );
+  });
+
   it("stays quiet after a failure when nothing on this device is waiting", () => {
     expect(syncNudge({ status: "failed", pending: 0 })).toBeNull();
   });

@@ -1,6 +1,7 @@
 import type { Pin } from "../domain/pin";
 import { mergeSnapshot, parseSnapshot, type Snapshot, type Tombstone } from "../domain/snapshot";
 import type { Repo } from "../storage/repo";
+import { sha256Hex } from "../storage/hash";
 import { isSyncError, syncError, type SyncApi, type SyncErrorKind } from "./api";
 
 export type SyncDeps = {
@@ -35,6 +36,14 @@ const UNREADABLE_MESSAGES: Readonly<Record<Unreadable, string>> = {
   unsupported: "Online backup was saved by a newer version of this app. Update this app to keep backing up.",
   // Most likely also a newer app (same format number, changed fields). Overwriting it could wipe the only copy of other devices' pins.
   unreadable: "Online backup couldn't be read, so it was left as it is. Update this app, then try again.",
+};
+
+const UNPREPARED_MESSAGE = "Couldn't prepare the backup, so nothing was sent. Update this app, then try again.";
+
+/** True when the text parses back as a snapshot this app can read: what goes up must be something every device can download. */
+export const readsBack = (text: string): boolean => {
+  const parsed = parseSnapshot(text);
+  return parsed !== null && parsed !== "unsupported";
 };
 
 // Every write to this device's pins is conditional on the pin being unchanged since the sync read it, so an edit made while a
@@ -136,7 +145,9 @@ const mergeAndUpload = async (deps: SyncDeps, pass: Pass): Promise<Merged | Unre
   // Nothing to say: skip the upload (it costs a write and moves the version other devices are waiting on).
   if (parsed !== null && sameSnapshot(snapshot, parsed)) return { changedLocally, skipped: unavailable.size };
 
-  const put = await api.putSnapshot(JSON.stringify(snapshot), remote.etag);
+  const text = JSON.stringify(snapshot);
+  if (!readsBack(text)) throw syncError("server", UNPREPARED_MESSAGE);
+  const put = await api.putSnapshot(text, remote.etag);
   if (put.ok) return { changedLocally, skipped: unavailable.size };
   if (pass.attempt >= MAX_ATTEMPTS) throw syncError("server", "Another device kept changing the backup. Try again in a moment.");
   return mergeAndUpload(deps, { ...pass, attempt: pass.attempt + 1, changed: changedLocally });
@@ -150,7 +161,8 @@ const downloadPendingPhotos = async ({ repo, api }: SyncDeps): Promise<boolean> 
   const pending = (await repo.listPins()).filter((pin) => pin.photo === null && pin.photoHash !== null);
   const arrived = await mapInOrder(pending, async (pin) => {
     const blob = await api.getPhoto(pin.photoHash ?? "");
-    if (blob === null) return false;
+    // The repo hashes whatever it saves, so a damaged download would pick up a new hash and could later go up as the real photo.
+    if (blob === null || (await sha256Hex(await blob.arrayBuffer())) !== pin.photoHash) return false;
     await repo.putPinsIf([{ pin: { ...pin, photo: blob }, expectedUpdatedAt: pin.updatedAt }]);
     return true;
   });

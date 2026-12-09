@@ -68,7 +68,17 @@ Online backup adds a small API to the same Worker: `worker/index.ts` answers `/a
 
 6. In Workers Builds (Settings, Build), change the deploy command to `npx wrangler d1 migrations apply pin-ledger --remote && npx wrangler deploy`, so each deploy applies new migrations first. The non-production deploy command stays `npx wrangler versions upload`.
 7. Try it locally before pushing: `npx wrangler d1 migrations apply pin-ledger --local`, `npm run build`, `npx wrangler dev`, then `curl -X POST localhost:8787/api/accounts -H 'Content-Type: application/json' -d '{}'` returns a code and a token.
-8. Push. When the deploy finishes, `curl https://pins.urheim.net/api/nope` returns `{"error":"Not found."}` with status 404, and the app still loads. Then, with a device token from step 7's kind of call (made against the live address), `curl -sI -H 'Accept-Encoding: gzip, br' -H 'Authorization: Bearer <token>' https://pins.urheim.net/api/snapshot` shows the ETag. The app copes with `W/"v1"` (Cloudflare marks it weak when it compresses), but anything other than `"vN"` or `W/"vN"` means syncing will keep failing.
+8. Push. When the deploy finishes, `curl https://pin-ledger.<your-subdomain>.workers.dev/api/nope` returns `{"error":"Not found."}` with status 404, and the app still loads. Then, with a device token from step 7's kind of call (made against the live address), `curl -sI -H 'Accept-Encoding: gzip, br' -H 'Authorization: Bearer <token>' https://pin-ledger.<your-subdomain>.workers.dev/api/snapshot` shows the ETag. The app copes with `W/"v1"` (Cloudflare marks it weak when it compresses), but anything other than `"vN"` or `W/"vN"` means syncing will keep failing.
+
+   That check leaves a real account on the live Worker, and the Worker allows only `MAX_ACCOUNTS` of them (4 in step 5's config), so remove it. Find its id with `npx wrangler d1 execute pin-ledger --remote --command "SELECT id, snapshot_key, created_at FROM accounts"`, then, with `<accountId>` as the id (a UUID) of the newest row, run these in order:
+
+   ```
+   npx wrangler d1 execute pin-ledger --remote --command "DELETE FROM devices WHERE account_id = '<accountId>'"
+   npx wrangler d1 execute pin-ledger --remote --command "DELETE FROM photos WHERE account_id = '<accountId>'"
+   npx wrangler d1 execute pin-ledger --remote --command "DELETE FROM accounts WHERE id = '<accountId>'"
+   ```
+
+   If you uploaded a snapshot or photos under it, also delete its objects from the R2 bucket: the snapshot's full key is the `snapshot_key` value from that SELECT (empty means none), and photos are at `accounts/<accountId>/photos/<hash>`. Use `npx wrangler r2 object delete pin-ledger/<key> --remote` for each, or delete the `accounts/<accountId>/` folder in the dashboard. A check that only makes the account and reads the ETag stores no objects.
 
 ### A new code for an account
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysLeft, DELETED_KEEP_DAYS, purgeBefore } from "./deleted";
+import { daysLeft, DELETED_KEEP_DAYS, purgeBefore, restoredAt } from "./deleted";
 
 describe("deleted", () => {
   it("keeps deleted pins for 30 days", () => {
@@ -16,5 +16,16 @@ describe("deleted", () => {
     expect(daysLeft(deletedAt, new Date("2026-12-30T12:00:00Z"))).toBe(1);
     expect(daysLeft(deletedAt, new Date("2026-12-31T00:00:00Z"))).toBe(0);
     expect(daysLeft(deletedAt, new Date("2027-02-01T00:00:00Z"))).toBe(0);
+  });
+
+  it("stamps a restore with now when the deletion is in the past or unknown", () => {
+    const now = new Date("2026-12-08T12:00:00.000Z");
+    expect(restoredAt(now, "2026-12-08T11:00:00.000Z")).toBe("2026-12-08T12:00:00.000Z");
+    expect(restoredAt(now, null)).toBe("2026-12-08T12:00:00.000Z");
+  });
+
+  it("stamps a restore one millisecond after a deletion dated in the future", () => {
+    const now = new Date("2026-12-08T12:00:00.000Z");
+    expect(restoredAt(now, "2026-12-09T00:00:00.000Z")).toBe("2026-12-09T00:00:00.001Z");
   });
 });

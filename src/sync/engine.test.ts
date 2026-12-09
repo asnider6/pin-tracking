@@ -5,7 +5,7 @@ import { parseSnapshot, toSnapshot } from "../domain/snapshot";
 import { sha256Hex } from "../storage/hash";
 import { openRepo, type Repo } from "../storage/repo";
 import { syncError, type SyncApi } from "./api";
-import { syncOnce } from "./engine";
+import { readsBack, syncOnce } from "./engine";
 
 const NOW = new Date("2026-12-08T12:00:00.000Z");
 const MIB = 1_048_576;
@@ -170,6 +170,28 @@ describe("syncOnce", () => {
     expect(outcome).toMatchObject({ ok: false, reason: "server" });
     expect(server.puts).toBe(3);
     expect(await a.repo.getMeta("lastSyncedAt")).toBeNull();
+  });
+
+  describe("the outgoing snapshot", () => {
+    it("is only sent when it parses back", () => {
+      const good = JSON.stringify({ format: 1, pins: [], deleted: [] });
+      expect(readsBack(good)).toBe(true);
+      expect(readsBack("{not json")).toBe(false);
+      expect(readsBack(JSON.stringify({ format: 1, pins: [{ id: "x" }], deleted: [] }))).toBe(false);
+      expect(readsBack(JSON.stringify({ format: 2, pins: [], deleted: [] }))).toBe(false);
+    });
+
+    it("is not uploaded when a pin would make it unreadable", async () => {
+      const server = newServer();
+      const a = await device(server);
+      await a.repo.putPins([pin("Bad", { updatedAt: "not a time" })]);
+
+      const outcome = await a.sync();
+
+      expect(outcome).toMatchObject({ ok: false, reason: "server", message: expect.stringContaining("nothing was sent") });
+      expect(server.puts).toBe(0);
+      expect(server.snapshot).toBeNull();
+    });
   });
 
   describe("when the connection fails", () => {
@@ -494,6 +516,25 @@ describe("syncOnce", () => {
 
       expect((await a.repo.listPins()).map((p) => p.name)).toEqual(["My edit"]);
       expect(await a.repo.listDeleted()).toEqual([]);
+    });
+
+    it("ignores a downloaded photo that doesn't match its hash, and keeps it pending", async () => {
+      const server = newServer();
+      const seed = await device(server);
+      const shared = pin("Shared", { photo: jpeg("shared-bytes") });
+      await seed.repo.putPins([shared]);
+      await seed.sync();
+      const a = await device(server);
+      const base = apiFor(server);
+      const truncated: SyncApi = { ...base, getPhoto: async () => jpeg("shared-by") };
+
+      const outcome = await a.sync(truncated);
+
+      expect(outcome.ok).toBe(true);
+      expect((await a.repo.listPins())[0]).toMatchObject({ photo: null, photoHash: await hashOf("shared-bytes") });
+
+      await a.sync(); // the real photo arrives next time
+      expect(await (await a.repo.listPins())[0]?.photo?.text()).toBe("shared-bytes");
     });
 
     it("isn't overwritten by a photo download", async () => {

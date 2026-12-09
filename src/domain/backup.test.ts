@@ -54,6 +54,11 @@ describe("backupNudge with online backup", () => {
       "Not backed up yet (3 changes). Open the app with a connection to back up.",
     );
   });
+  it("passes the failure reason on to the nudge", () => {
+    expect(backupNudge([pin], null, now, { status: "failed", pending: 1, reason: "unreadable" })).toBe(
+      "Not backed up yet (1 change). Update this app to keep backing up.",
+    );
+  });
   it("keeps today's rules when online backup is off", () => {
     expect(backupNudge([pin], null, now, { status: "off", pending: 0 })).toBe("You've changed things since your last backup.");
   });

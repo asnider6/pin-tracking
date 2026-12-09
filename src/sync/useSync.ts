@@ -6,10 +6,12 @@ import { downscalePhoto } from "../storage/photo";
 import type { Repo } from "../storage/repo";
 import { createApi, isSyncError } from "./api";
 import { syncOnce, type SyncOutcome } from "./engine";
-import { pendingChanges, type SyncStatus } from "./status";
+import { pendingChanges, type FailureReason, type SyncStatus } from "./status";
 
 export type SyncState = {
   readonly status: SyncStatus;
+  /** What kind of failure the last sync had; null when it didn't fail. */
+  readonly reason: FailureReason | null;
   /** Why it failed, or why it is off (e.g. this device was signed out). */
   readonly message: string | null;
   readonly lastSyncedAt: string | null;
@@ -46,6 +48,7 @@ type Internal = {
   readonly lastSyncedAt: string | null;
   readonly running: boolean;
   readonly failed: boolean;
+  readonly reason: FailureReason | null;
   readonly message: string | null;
   readonly skippedPhotos: number;
 };
@@ -57,6 +60,7 @@ const INITIAL: Internal = {
   lastSyncedAt: null,
   running: false,
   failed: false,
+  reason: null,
   message: null,
   skippedPhotos: 0,
 };
@@ -67,6 +71,7 @@ const signedIn = (token: string, code: string): Partial<Internal> => ({
   lastSyncedAt: null,
   running: true,
   failed: false,
+  reason: null,
   message: null,
   skippedPhotos: 0,
 });
@@ -77,6 +82,7 @@ const signedOut = (message: string | null): Partial<Internal> => ({
   lastSyncedAt: null,
   running: false,
   failed: false,
+  reason: null,
   message,
   skippedPhotos: 0,
 });
@@ -114,11 +120,18 @@ export const useSync = (repo: Repo, collection: Collection, options: Options = {
     // She turned it off (or signed in again) while this ran: its result is no longer hers to show.
     if (tokenRef.current !== token) return;
     if (outcome.ok) {
-      update({ running: false, failed: false, message: null, lastSyncedAt: outcome.syncedAt, skippedPhotos: outcome.skippedPhotos });
+      update({
+        running: false,
+        failed: false,
+        reason: null,
+        message: null,
+        lastSyncedAt: outcome.syncedAt,
+        skippedPhotos: outcome.skippedPhotos,
+      });
       if (outcome.changedLocally) await reload().catch(() => undefined);
       return;
     }
-    if (outcome.reason !== "signed-out") return update({ running: false, failed: true, message: outcome.message });
+    if (outcome.reason !== "signed-out") return update({ running: false, failed: true, reason: outcome.reason, message: outcome.message });
     tokenRef.current = null;
     await clearStored().catch(() => undefined);
     update(signedOut(SIGNED_OUT_MESSAGE));
@@ -235,6 +248,7 @@ export const useSync = (repo: Repo, collection: Collection, options: Options = {
 
   return {
     status: statusOf(state),
+    reason: state.failed ? state.reason : null,
     message: state.message,
     lastSyncedAt: state.lastSyncedAt,
     pending,

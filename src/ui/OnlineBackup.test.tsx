@@ -11,6 +11,7 @@ const NOW = new Date("2026-12-08T12:00:00.000Z");
 
 const stateOf = (overrides: Partial<SyncState> = {}): SyncState => ({
   status: "off",
+  reason: null,
   message: null,
   lastSyncedAt: null,
   pending: 0,

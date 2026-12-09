@@ -11,3 +11,10 @@ export const daysLeft = (deletedAt: string, now: Date): number =>
     0,
     Math.min(DELETED_KEEP_DAYS, Math.ceil((new Date(deletedAt).getTime() + DELETED_KEEP_DAYS * DAY_MS - now.getTime()) / DAY_MS)),
   );
+
+/**
+ * The time to stamp a restored pin with: now, unless its deletion is dated later (a clock set back, or another device running
+ * ahead), in which case one millisecond after the deletion so the restore still wins. No deletion on record means now.
+ */
+export const restoredAt = (now: Date, deletedAt: string | null): string =>
+  new Date(Math.max(now.getTime(), deletedAt === null ? 0 : new Date(deletedAt).getTime() + 1)).toISOString();

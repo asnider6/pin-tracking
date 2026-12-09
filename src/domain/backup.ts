@@ -1,4 +1,4 @@
-import { syncNudge, type SyncStatus } from "../sync/status";
+import { syncNudge, type FailureReason, type SyncStatus } from "../sync/status";
 import type { Pin } from "./pin";
 
 /** True when something changed since the last export, or when there are pins and no export has happened yet. */
@@ -11,7 +11,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const isStale = (lastExportedAt: string | null, now: Date): boolean =>
   lastExportedAt !== null && now.getTime() - new Date(lastExportedAt).getTime() > STALE_AFTER_DAYS * DAY_MS;
 
-export type OnlineState = { readonly status: SyncStatus; readonly pending: number };
+export type OnlineState = { readonly status: SyncStatus; readonly pending: number; readonly reason?: FailureReason | null };
 const OFFLINE_STATE: OnlineState = { status: "off", pending: 0 };
 
 /**

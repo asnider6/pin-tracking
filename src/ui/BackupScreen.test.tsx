@@ -10,6 +10,7 @@ import { BackupScreen } from "./BackupScreen";
 
 const offSync: SyncState = {
   status: "off",
+  reason: null,
   message: null,
   lastSyncedAt: null,
   pending: 0,

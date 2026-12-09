@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { APP_VERSION } from "../changelog";
 import { parseView, type CollectionView, type DisplayContext } from "../domain/collection";
-import { purgeBefore } from "../domain/deleted";
+import { purgeBefore, restoredAt } from "../domain/deleted";
 import { defaultRate, isValidRate, parseStoredRate, type Rate } from "../domain/currency";
 import type { Currency, Pin } from "../domain/pin";
 import type { DeletedPin, Repo } from "../storage/repo";
@@ -39,7 +39,7 @@ export type Collection = {
   readonly setDisplayCurrency: (currency: Currency) => Promise<void>;
   readonly save: (pin: Pin) => Promise<void>;
   readonly remove: (id: string) => Promise<void>;
-  /** Puts a deleted pin back, stamped now so it beats its own deletion. */
+  /** Puts a deleted pin back, stamped now (or just after its deletion, if that is dated later) so it beats its own deletion. */
   readonly restore: (pin: Pin) => Promise<void>;
   /** Re-reads pins and deleted pins from storage. */
   readonly reload: () => Promise<void>;
@@ -173,7 +173,11 @@ export const useCollection = (repo: Repo): Collection => {
     },
     [repo],
   );
-  const restore = useCallback((pin: Pin) => save({ ...pin, updatedAt: new Date().toISOString() }), [save]);
+  const restore = useCallback(
+    (pin: Pin) =>
+      save({ ...pin, updatedAt: restoredAt(new Date(), state.deleted.find((entry) => entry.pin.id === pin.id)?.deletedAt ?? null) }),
+    [save, state.deleted],
+  );
   const replaceAll = useCallback(
     async (pins: readonly Pin[]) => {
       await repo.putPins(pins);

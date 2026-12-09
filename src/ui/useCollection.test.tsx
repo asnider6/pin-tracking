@@ -64,6 +64,17 @@ describe("useCollection", () => {
     expect(await repo.listDeleted()).toEqual([]);
   });
 
+  it("restores a pin whose deletion is dated in the future so the restore still wins", async () => {
+    const repo = await fresh();
+    const pin = newPin({ name: "Ahead" });
+    await repo.putPins([pin]);
+    await repo.deletePins([{ id: pin.id, deletedAt: "2999-01-01T00:00:00.000Z" }]);
+    const { result } = renderHook(() => useCollection(repo));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await act(() => result.current.restore(pin));
+    expect(result.current.pins[0]?.updatedAt).toBe("2999-01-01T00:00:00.001Z");
+  });
+
   it("loads deleted pins and reloads from storage", async () => {
     const repo = await fresh();
     const pin = newPin({ name: "Earlier" });

@@ -40,3 +40,21 @@ describe("backupNudge", () => {
     expect(backupNudge([pin], "2026-01-30T00:00:00Z", now)).toBeNull();
   });
 });
+
+describe("backupNudge with online backup", () => {
+  const pin = at("2026-01-01T00:00:00Z");
+  const now = new Date("2026-03-01T00:00:00Z");
+
+  it("says nothing when online backup is working, even with no backup file", () => {
+    expect(backupNudge([pin], null, now, { status: "ok", pending: 0 })).toBeNull();
+    expect(backupNudge([pin], null, now, { status: "syncing", pending: 2 })).toBeNull();
+  });
+  it("says what isn't backed up when online backup is failing", () => {
+    expect(backupNudge([pin], null, now, { status: "failed", pending: 3 })).toBe(
+      "Not backed up yet (3 changes). Open the app with a connection to back up.",
+    );
+  });
+  it("keeps today's rules when online backup is off", () => {
+    expect(backupNudge([pin], null, now, { status: "off", pending: 0 })).toBe("You've changed things since your last backup.");
+  });
+});

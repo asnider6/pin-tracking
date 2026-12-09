@@ -5,7 +5,21 @@ import { strToU8, unzipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildBundle } from "../domain/bundle";
 import { newPin, type Pin } from "../domain/pin";
+import type { SyncState } from "../sync/useSync";
 import { BackupScreen } from "./BackupScreen";
+
+const offSync: SyncState = {
+  status: "off",
+  message: null,
+  lastSyncedAt: null,
+  pending: 0,
+  skippedPhotos: 0,
+  code: null,
+  turnOn: async () => {},
+  useCode: async () => "ok",
+  syncNow: async () => {},
+  turnOff: async () => {},
+};
 
 afterEach(cleanup);
 
@@ -15,7 +29,11 @@ const theirs = newPin({ name: "Theirs" });
 const setup = (
   pins: readonly Pin[] = [mine],
   lastExportedAt: string | null = null,
-  overrides: { saveFile?: (b: Blob, f: string) => Promise<boolean>; onImport?: (m: readonly Pin[]) => Promise<void> } = {},
+  overrides: {
+    saveFile?: (b: Blob, f: string) => Promise<boolean>;
+    onImport?: (m: readonly Pin[]) => Promise<void>;
+    sync?: SyncState;
+  } = {},
 ) => {
   const saveFile = vi.fn<(blob: Blob, filename: string) => Promise<boolean>>(async () => true);
   const onExported = vi.fn<(at: string) => Promise<void>>(async () => {});
@@ -30,6 +48,7 @@ const setup = (
       deletedCount={0}
       onRecentlyDeleted={() => {}}
       saveFile={overrides.saveFile ?? saveFile}
+      sync={overrides.sync ?? offSync}
     />,
   );
   return { saveFile, onExported, onImport };
@@ -45,6 +64,19 @@ describe("BackupScreen", () => {
     expect(section.textContent).toMatch(/backup file/);
     expect(section.textContent).toMatch(/won't move to a new phone on their own/);
     expect(section.textContent).not.toMatch(/changing phones/);
+  });
+
+  it("puts online backup first, above where her pins live", () => {
+    setup();
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+    expect(headings.slice(0, 2)).toEqual(["Online backup", "Where your pins live"]);
+  });
+
+  it("says her pins are also online when online backup is on", () => {
+    setup([mine], null, { sync: { ...offSync, status: "ok", lastSyncedAt: "2026-12-08T11:59:40.000Z" } });
+    const section = screen.getByRole("region", { name: "Where your pins live" });
+    expect(section.textContent).toMatch(/also saved in your online backup/);
+    expect(section.textContent).not.toMatch(/only on this device/);
   });
 
   it("exports a dated zip and records the export", async () => {

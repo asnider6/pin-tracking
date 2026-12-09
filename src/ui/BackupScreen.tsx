@@ -2,6 +2,8 @@ import { useState } from "react";
 import { buildBundle, parseBundle } from "../domain/bundle";
 import { mergeImport, type ImportSummary } from "../domain/merge";
 import type { Pin } from "../domain/pin";
+import type { SyncState } from "../sync/useSync";
+import { OnlineBackup } from "./OnlineBackup";
 import { saveFile as defaultSaveFile } from "./saveFile";
 
 type Props = {
@@ -12,6 +14,7 @@ type Props = {
   readonly onBack: () => void;
   readonly deletedCount: number;
   readonly onRecentlyDeleted: () => void;
+  readonly sync: SyncState;
   readonly saveFile?: (blob: Blob, filename: string) => Promise<boolean>;
 };
 
@@ -34,6 +37,7 @@ export const BackupScreen = ({
   onBack,
   deletedCount,
   onRecentlyDeleted,
+  sync,
   saveFile = defaultSaveFile,
 }: Props) => {
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -84,11 +88,14 @@ export const BackupScreen = ({
         </button>
       </header>
 
+      <OnlineBackup sync={sync} />
+
       <section className="panel" aria-labelledby="where-title">
         <h2 id="where-title">Where your pins live</h2>
         <p>
-          Your pins are stored only on this device. Deleting the app deletes them, and they won't move to a new phone on their own. A backup
-          file is how you get them back, so save one before you delete the app or change phones.
+          {sync.status === "off"
+            ? "Your pins are stored only on this device. Deleting the app deletes them, and they won't move to a new phone on their own. A backup file is how you get them back, so save one before you delete the app or change phones."
+            : "Your pins are on this device and also saved in your online backup, so you can get them back on a new phone or iPad with your code. A backup file is one more copy you keep yourself."}
         </p>
         <button type="button" onClick={onRecentlyDeleted}>
           Recently deleted ({deletedCount})

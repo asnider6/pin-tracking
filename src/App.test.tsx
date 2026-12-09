@@ -417,6 +417,16 @@ describe("App", () => {
       expect((await screen.findByRole("alertdialog")).textContent).toMatch(/Home Screen/);
     });
 
+    it("does not show when online backup is on", async () => {
+      const repo = await openRepo(named("online"));
+      await repo.putPins([newPin({ name: "Mickey" })]);
+      await repo.setMeta("syncToken", "token");
+      await repo.setMeta("syncCode", "code");
+      render(<App repo={repo} fetcher={async () => new Response("{}", { status: 500 })} />);
+      await screen.findByText("Mickey");
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
     it("does not show with no pins, or after a backup", async () => {
       const empty = await openRepo(named("b"));
       render(<App repo={empty} />);

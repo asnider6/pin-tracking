@@ -23,6 +23,7 @@ import { TabBar, type Tab } from "./ui/TabBar";
 import { WhatsNewScreen } from "./ui/WhatsNewScreen";
 import { UNDO_MS } from "./ui/undo";
 import { useCollection } from "./ui/useCollection";
+import { useSync } from "./sync/useSync";
 
 /** `stored` tells the form whether the pin already exists (edit) or is new, e.g. a fresh duplicate. `fresh` marks a brand-new pin from Add pin. */
 type View =
@@ -55,8 +56,9 @@ const fileSafe = (name: string): string =>
     .replace(/[^\w-]+/g, "-")
     .replace(/^-+|-+$/g, "") || "pin";
 
-export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number }) => {
+export const App = ({ repo, undoMs = UNDO_MS, fetcher }: { repo: Repo; undoMs?: number; fetcher?: typeof fetch }) => {
   const collection = useCollection(repo);
+  const sync = useSync(repo, collection, { fetcher });
   const [view, setView] = useState<View>({ name: "list" });
   const [problem, setProblem] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
@@ -126,6 +128,7 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
           onBack={toList}
           deletedCount={collection.deleted.length}
           onRecentlyDeleted={() => go({ name: "deleted" })}
+          sync={sync}
         />
       );
     }
@@ -268,7 +271,7 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
           onOpen={(id) => go({ name: "form", pin: collection.pins.find((p) => p.id === id) ?? null, stored: true })}
           onAdd={() => go({ name: "form", pin: tab === "wishlist" ? newPin({ isOwned: false }) : null, stored: false, fresh: true })}
           onBackup={() => go({ name: "backup" })}
-          backupNudge={backupNudge(collection.pins, collection.lastExportedAt, new Date())}
+          backupNudge={backupNudge(collection.pins, collection.lastExportedAt, new Date(), sync)}
           onCurrency={() => go({ name: "currency" })}
           onGotIt={(pin) => {
             setProblem(null);
@@ -306,6 +309,7 @@ export const App = ({ repo, undoMs = UNDO_MS }: { repo: Repo; undoMs?: number })
       {problem !== null && <ErrorNotice message={problem} />}
       {renderScreen()}
       {view.name === "list" &&
+        sync.status === "off" &&
         shouldShowSafetyNotice({
           pinCount: collection.pins.length,
           lastExportedAt: collection.lastExportedAt,

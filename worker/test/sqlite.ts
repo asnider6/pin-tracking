@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { type SqlDatabase, type SqlStatement } from "../d1Accounts";
 
@@ -8,7 +9,7 @@ import { type SqlDatabase, type SqlStatement } from "../d1Accounts";
  */
 export const testDatabase = (): SqlDatabase => {
   const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(join(import.meta.dirname, "../migrations/0001_init.sql"), "utf8"));
 
   const statement = (sql: string, values: readonly unknown[]): SqlStatement & { runNow: () => { meta: { changes: number } } } => {
     const args = values as SQLInputValue[];

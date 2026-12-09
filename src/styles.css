@@ -600,6 +600,58 @@ button {
   gap: 10px;
 }
 
+/* Online backup */
+.online-form,
+.panel .confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.panel .button-row button:not(.primary) {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+}
+.panel button:disabled {
+  opacity: 0.6;
+}
+.link-button {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+}
+.online-form input[type="text"]:not(.visually-hidden) {
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 0 10px;
+  color: var(--ink);
+  font-size: 1rem;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+}
+
 /* Problems */
 .notice {
   max-width: 760px;

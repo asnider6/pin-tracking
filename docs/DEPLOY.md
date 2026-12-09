@@ -102,6 +102,11 @@ Run these on an actual iPhone and iPad. Record the date, device and iOS version,
 - [ ] Version 3.0.0: on a real iPhone with at least one pin and no backup made, the safety notice shows once. "Back up now" opens Backup, "Got it" closes it, and it never comes back after either. The Backup screen has the "Where your pins live" box.
 - [ ] Version 3.0.1: after updating, every pin and photo is still there (count them before updating), Undo still works, and loading a backup still adds pins.
 - [ ] Version 3.0.2: delete a pin, wait past the Undo, close and reopen the app, then Backup, Recently deleted shows it with days left. Put back returns it to its tab with its photo and the "Put back" message.
+- [ ] Version 3.0.3: on the iPhone, Backup, **Turn on online backup**, and save the code to Passwords (Safari should offer to keep it as "My Pins"). Enter the code on the iPad with **I already have a code** and see every pin and photo.
+- [ ] Version 3.0.3: edit a pin on one device, open the other, and see the change. Delete a pin on one and find it under Recently deleted on the other.
+- [ ] Version 3.0.3: delete the app on the iPad, add it back, tap **I already have a code**: Keychain should offer the saved code, and every pin and photo returns.
+- [ ] Version 3.0.3: in airplane mode add a pin; the list says "Not backed up yet" and Backup shows the same. Turn the connection back on and it says "Backed up just now" without opening Backup.
+- [ ] Version 3.0.3: **Turn off on this device** asks first, keeps every pin, and the other device keeps working. **Show my code** and **Copy** work.
 
 ### Results
 

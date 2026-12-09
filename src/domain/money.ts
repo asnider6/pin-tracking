@@ -17,7 +17,7 @@ export const parseMoney = (text: string, currency: Currency): ParsedMoney => {
   return { ok: true, value: { cents: dollars * 100 + cents, currency } };
 };
 
-/** Anything that isn't clearly USD is CAD: the app's default currency. */
+/** Anything that isn't clearly USD is CAD, the app's default currency. */
 export const parseCurrency = (text: string): Currency => (/^(usd|us\$?)$/i.test(text.trim()) ? "USD" : "CAD");
 
 const formatter = (currency: Currency) => new Intl.NumberFormat("en-CA", { style: "currency", currency });

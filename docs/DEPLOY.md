@@ -1,6 +1,6 @@
-# Deploying Pin Ledger
+# Deploying My Pins
 
-Pin Ledger is a static site. The build output in `dist/` is everything; there is no server.
+My Pins is a static single-page app served by a Cloudflare Worker (the Worker and its D1 and R2 resources are named `pin-ledger`, the app's original name). The build output in `dist/` is the app; the optional online backup is a small API in the same Worker (see below).
 
 ## Publish on Cloudflare (free)
 
@@ -25,23 +25,23 @@ npm run deploy          # builds, then publishes dist/
 
 HTTPS is required for the offline app and storage features, and both options give you it automatically.
 
-## What to send her
+## What to send your user
 
 > Open this link in **Safari** on your iPhone: `https://pin-ledger.<your-subdomain>.workers.dev`
 > Tap the **Share** button, then **Add to Home Screen**, then **Add**.
 > Open it from the new icon from then on. It works without internet.
 
-Use Safari, not another browser, and open it from the Home Screen icon afterwards. Her data lives in that installed app, separately from any Safari tab.
+Use Safari, not another browser, and open it from the Home Screen icon afterwards. Their data lives in that installed app, separately from any Safari tab.
 
 ### Updating the Home Screen icon and name (version 2.0.0)
 
-iPhone only reads an app's icon and name when it is added to the Home Screen, so an existing Home Screen app keeps the old Pin Ledger icon and name. The app works fine that way. To get the new My Pins icon she has to remove the app and add it again, and **removing a Home Screen app on iPhone deletes that app's stored pins**. So first tap **Backup**, then **Export backup**, and save the file to Files. After adding the app again, open **Backup** and **Load a backup** to put everything back.
+iPhone only reads an app's icon and name when it is added to the Home Screen, so an existing Home Screen app keeps the old Pin Ledger icon and name. The app works fine that way. To get the new My Pins icon they have to remove the app and add it again, and **removing a Home Screen app on iPhone deletes that app's stored pins**. So first tap **Backup**, then **Export backup**, and save the file to Files. After adding the app again, open **Backup** and **Load a backup** to put everything back.
 
-Data stays on each device. To move pins between her phone and iPad (or to back up), use **Backup**, then **Export backup**, and **Load a backup** on the other device.
+Data stays on each device. To move pins between the phone and iPad (or to back up), use **Backup**, then **Export backup**, and **Load a backup** on the other device.
 
 ## Online backup server (one-time setup, before version 3.0.3)
 
-Online backup adds a small API to the same Worker: `worker/index.ts` answers `/api/*`, and every other address is still the app's static files. It keeps accounts in a D1 database and the snapshot and photos in a private R2 bucket, both named `pin-ledger`. None of this has been run yet; each step needs Alex (it creates Cloudflare resources).
+Online backup adds a small API to the same Worker: `worker/index.ts` answers `/api/*`, and every other address is still the app's static files. It keeps accounts in a D1 database and the snapshot and photos in a private R2 bucket, both named `pin-ledger`. Each step needs the maintainer, because it creates Cloudflare resources.
 
 1. `npx wrangler login` (once, opens a browser).
 2. `npx wrangler d1 create pin-ledger` and note the `database_id` it prints.
@@ -72,7 +72,7 @@ Online backup adds a small API to the same Worker: `worker/index.ts` answers `/a
 
 ### A new code for an account
 
-If her code is lost or someone else has seen it: find the account's id (`npx wrangler d1 execute pin-ledger --remote --command "SELECT id, created_at FROM accounts"`), then run `npm run admin:new-code -- <accountId>`. It changes nothing itself: it prints a new code and the `wrangler d1 execute` command that swaps the stored code hash (and an optional one that signs every device out). Run the command, then give her the new code. Only the SHA-256 of a code is ever stored, so an old code can't be looked up, only replaced.
+If a user's code is lost or someone else has seen it: find the account's id (`npx wrangler d1 execute pin-ledger --remote --command "SELECT id, created_at FROM accounts"`), then run `npm run admin:new-code -- <accountId>`. It changes nothing itself: it prints a new code and the `wrangler d1 execute` command that swaps the stored code hash (and an optional one that signs every device out). Run the command, then give the user the new code. Only the SHA-256 of a code is ever stored, so an old code can't be looked up, only replaced.
 
 ## Real-device checklist
 
@@ -92,9 +92,9 @@ Run these on an actual iPhone and iPad. Record the date, device and iOS version,
 - [ ] Version 2.0.0: a pin with a series opens the form with More details already open; a new pin has it closed. Set size saves and shows again on edit.
 - [ ] Version 2.0.0: after removing and re-adding the app (with a backup first), the new My Pins icon and name appear and the backup restores every pin and photo.
 - [ ] Version 2.1.0: on a pin with a name, the PinPics, Pin Trading Database and eBay sold prices links each open the right search in a new tab from the installed app, and eBay shows only sold listings (check on ebay.ca).
-- [ ] Version 2.1.0: Sets tab shows progress, and the "Fill in from your other ... pins" button appears after typing a series she has used.
+- [ ] Version 2.1.0: Sets tab shows progress, and the "Fill in from your other ... pins" button appears after typing a series the user has used.
 - [ ] Version 2.2.0: the List / Grid switch changes the layout and is remembered after closing the app; Wishlist cards show photos; **Got it!** opens the sheet above the keyboard and moves the pin to Collection.
-- [ ] Version 2.3.0: adding a pin with the name of one she already has shows "You already have this one" (or the wishlist note with **Mark as got it**) and still lets her save; editing a pin and the Duplicate button show no note.
+- [ ] Version 2.3.0: adding a pin with the name of one they already have shows "You already have this one" (or the wishlist note with **Mark as got it**) and still lets them save; editing a pin and the Duplicate button show no note.
 - [ ] Version 2.4.0: Delete asks "Delete “name”?"; after deleting, the Undo button shows for about 10 seconds above the tab bar and brings the pin back with its photo; after that it is gone.
 - [ ] Version 2.5.0: the Stats tab shows counts, spent and worth that match the Collection totals, and the CAD/USD switch there converts the figures.
 - [ ] Version 2.6.0: open a pin, tap Share, and the iPhone share sheet offers the picture (Save Image, Messages). Check the picture has the photo, name and set progress but no price. On the Trade tab, Copy as text pastes into Messages, and Share as image works with more than 12 pins (one picture per 12).
@@ -117,8 +117,8 @@ _Not run yet._
 
 ## Releasing a change
 
-1. Add an entry at the top of `src/changelog.ts` in plain language (it's what she reads on the What's new page).
+1. Add an entry at the top of `src/changelog.ts` in plain language (it's what users read on the What's new page).
 2. Set the same version in `package.json`. A test fails if they differ, so a release can't skip the changelog.
-3. `npm run verify`, commit, push to `main`. Cloudflare deploys it; she sees "Updated to version X" the next time she opens the app (it can take a second open for the new version to load).
+3. `npm run verify`, commit, push to `main`. Cloudflare deploys it; users see "Updated to version X" the next time they open the app (it can take a second open for the new version to load).
 
-Use a patch bump (1.1.1) for fixes, a minor bump (1.2.0) for new things she'll notice.
+Use a patch bump (1.1.1) for fixes, a minor bump (1.2.0) for new things users will notice.

@@ -40,4 +40,8 @@ describe("syncNudge", () => {
     expect(syncNudge({ status: "failed", pending: 3 })).toBe("Not backed up yet (3 changes). Open the app with a connection to back up.");
     expect(syncNudge({ status: "failed", pending: 1 })).toBe("Not backed up yet (1 change). Open the app with a connection to back up.");
   });
+
+  it("stays quiet after a failure when nothing on this device is waiting", () => {
+    expect(syncNudge({ status: "failed", pending: 0 })).toBeNull();
+  });
 });

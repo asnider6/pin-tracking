@@ -10,4 +10,7 @@ export const r2Blobs = (bucket: R2Bucket): Blobs => ({
     await bucket.put(key, body, { httpMetadata: { contentType: type } });
   },
   has: async (key) => (await bucket.head(key)) !== null,
+  delete: async (key) => {
+    await bucket.delete(key);
+  },
 });

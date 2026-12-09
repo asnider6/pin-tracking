@@ -31,19 +31,37 @@ const USE_CODE_PROBLEMS: Readonly<Record<"bad-code" | "unknown-code" | "offline"
   offline: "Couldn't reach online backup. Check your connection and try again.",
 };
 
-/** A form so a password manager can offer to keep the code; the name it files it under is "My Pins". */
+/** The name her password manager files a code under. Each account's differs, so a second code never replaces the first. */
+const usernameFor = (code: string): string => `My Pins (${code.split(" ")[0] ?? ""})`;
+
+/**
+ * A form so a password manager can offer to keep the code. A new code comes with its own name; when she types a code she
+ * already has, the name is left empty for the password manager to fill in along with the code it picks.
+ */
 const CodeField = ({ code, autoComplete, onChange }: { code: string; autoComplete: string; onChange?: (code: string) => void }) => (
   <>
-    <input
-      type="text"
-      name="username"
-      autoComplete="username"
-      value="My Pins"
-      readOnly
-      tabIndex={-1}
-      aria-hidden="true"
-      className="visually-hidden"
-    />
+    {onChange === undefined ? (
+      <input
+        type="text"
+        name="username"
+        autoComplete="username"
+        value={usernameFor(code)}
+        readOnly
+        tabIndex={-1}
+        aria-hidden="true"
+        className="visually-hidden"
+      />
+    ) : (
+      <input
+        type="text"
+        name="username"
+        autoComplete="username"
+        defaultValue=""
+        tabIndex={-1}
+        aria-hidden="true"
+        className="visually-hidden"
+      />
+    )}
     <div className="field">
       <label htmlFor="online-code">Your code</label>
       <input
@@ -63,7 +81,8 @@ const CodeField = ({ code, autoComplete, onChange }: { code: string; autoComplet
 );
 
 const Off = ({ sync }: { sync: SyncState }) => {
-  const [entering, setEntering] = useState(false);
+  // choose: the two ways in; confirm-new: the check before a new, empty backup; enter: typing a code she has.
+  const [mode, setMode] = useState<"choose" | "confirm-new" | "enter">("choose");
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -101,24 +120,43 @@ const Off = ({ sync }: { sync: SyncState }) => {
           {problem}
         </p>
       )}
-      {entering ? (
+      {mode === "enter" && (
         <form onSubmit={submitCode} className="online-form">
           <CodeField code={typed} autoComplete="current-password" onChange={setTyped} />
           <div className="button-row">
             <button type="submit" className="primary" disabled={busy || typed.trim() === ""}>
               Turn on
             </button>
-            <button type="button" onClick={() => setEntering(false)}>
+            <button type="button" onClick={() => setMode("choose")}>
               Cancel
             </button>
           </div>
         </form>
-      ) : (
+      )}
+      {mode === "confirm-new" && (
+        // After a reinstall, a new backup is the wrong choice: it starts empty, and her pins stay in the old one.
+        <div className="confirm">
+          <p>Used online backup before, on this or another phone or iPad? Use your code instead, or your pins won't come back.</p>
+          <div className="button-row">
+            <button type="button" className="primary" onClick={() => setMode("enter")}>
+              Use my code
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void attempt(() => sync.turnOn().then(() => null)).then(() => setMode("choose"))}
+            >
+              Make a new backup
+            </button>
+          </div>
+        </div>
+      )}
+      {mode === "choose" && (
         <div className="button-row">
-          <button type="button" className="primary" disabled={busy} onClick={() => void attempt(() => sync.turnOn().then(() => null))}>
+          <button type="button" className="primary" disabled={busy} onClick={() => setMode("confirm-new")}>
             Turn on online backup
           </button>
-          <button type="button" disabled={busy} onClick={() => setEntering(true)}>
+          <button type="button" disabled={busy} onClick={() => setMode("enter")}>
             I already have a code
           </button>
         </div>

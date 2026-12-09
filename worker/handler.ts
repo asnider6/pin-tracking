@@ -115,7 +115,11 @@ const signedIn =
 const countWrite = ({ accounts, account, caps, now }: SignedIn) =>
   accounts.bump(`writes:${account.id}`, dayWindow(now()), caps.maxWritesPerDay);
 
-const snapshotKey = (accountId: string) => `accounts/${accountId}/snapshot.json`;
+/** Where the first version of the server kept an account's only snapshot. Read (and then removed) for accounts it wrote. */
+const legacySnapshotKey = (accountId: string) => `accounts/${accountId}/snapshot.json`;
+/** Every write gets its own object, so two devices writing at once never overwrite each other's before the version decides. */
+const newSnapshotKey = (accountId: string) => `accounts/${accountId}/snapshots/${crypto.randomUUID()}.json`;
+const currentSnapshotKey = (account: Account): string => account.snapshotKey ?? legacySnapshotKey(account.id);
 const photoKey = (accountId: string, hash: string) => `accounts/${accountId}/photos/${hash}`;
 
 // --- Routes ---
@@ -168,7 +172,7 @@ const signOut = async ({ accounts, tokenHash }: SignedIn): Promise<Response> => 
 
 const getSnapshot = async ({ blobs, account }: SignedIn): Promise<Response> => {
   const etag = etagOf(account.version);
-  const blob = account.version > 0 ? await blobs.get(snapshotKey(account.id)) : null;
+  const blob = account.version > 0 ? await blobs.get(currentSnapshotKey(account)) : null;
   return blob
     ? new Response(blob.body, { status: 200, headers: { "Content-Type": "application/json", ETag: etag } })
     : fail(404, "Nothing is backed up yet.", { ETag: etag });
@@ -186,10 +190,17 @@ const putSnapshot = async (context: SignedIn): Promise<Response> => {
   const expected = /^"v(\d{1,15})"$/.exec(ifMatch)?.[1];
   const moved = () => fail(412, "The backup changed on another device. Sync again.");
   if (expected === undefined) return moved();
-  // The version in D1 is the lock: only the device that moves it on writes the snapshot.
-  if (!(await accounts.compareAndSetVersion(account.id, Number(expected)))) return moved();
-
-  await blobs.put(snapshotKey(account.id), body, "application/json");
+  // Store first, then move the version in D1 (the lock). The version never points at a snapshot that isn't fully written, and a
+  // device that loses the race only leaves its own object behind, which it removes.
+  const key = newSnapshotKey(account.id);
+  await blobs.put(key, body, "application/json");
+  const won = await accounts.compareAndSetVersion(account.id, Number(expected), key);
+  if (won === null) {
+    await blobs.delete(key);
+    return moved();
+  }
+  // The replaced snapshot. A device reading it at this instant gets a 404 and an old ETag, so its next write is refused and retried.
+  if (Number(expected) > 0) await blobs.delete(won.previousKey ?? legacySnapshotKey(account.id));
   const etag = etagOf(Number(expected) + 1);
   return json(200, { etag }, { ETag: etag });
 };

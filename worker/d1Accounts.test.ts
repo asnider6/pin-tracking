@@ -13,8 +13,8 @@ const withAccount = async (id = "acct-1") => {
 describe("d1Accounts", () => {
   it("creates an account with its first device, found by code hash and by token hash", async () => {
     const accounts = await withAccount();
-    expect(await accounts.findByCodeHash("code-acct-1")).toEqual({ id: "acct-1", version: 0 });
-    expect(await accounts.findByTokenHash("token-acct-1")).toEqual({ id: "acct-1", version: 0 });
+    expect(await accounts.findByCodeHash("code-acct-1")).toEqual({ id: "acct-1", version: 0, snapshotKey: null });
+    expect(await accounts.findByTokenHash("token-acct-1")).toEqual({ id: "acct-1", version: 0, snapshotKey: null });
     expect(await accounts.findByCodeHash("nope")).toBeNull();
     expect(await accounts.countAccounts()).toBe(1);
   });
@@ -22,7 +22,7 @@ describe("d1Accounts", () => {
   it("adds and removes device tokens", async () => {
     const accounts = await withAccount();
     await accounts.addDevice({ tokenHash: "second", accountId: "acct-1", createdAt: at });
-    expect(await accounts.findByTokenHash("second")).toEqual({ id: "acct-1", version: 0 });
+    expect(await accounts.findByTokenHash("second")).toEqual({ id: "acct-1", version: 0, snapshotKey: null });
     await accounts.removeDevice("second");
     expect(await accounts.findByTokenHash("second")).toBeNull();
     expect(await accounts.findByTokenHash("token-acct-1")).not.toBeNull();
@@ -30,11 +30,11 @@ describe("d1Accounts", () => {
 
   it("compare-and-set succeeds once from version 0 and the caller with the stale version fails", async () => {
     const accounts = await withAccount();
-    expect(await accounts.compareAndSetVersion("acct-1", 0)).toBe(true);
-    expect(await accounts.compareAndSetVersion("acct-1", 0)).toBe(false);
-    expect(await accounts.findByTokenHash("token-acct-1")).toEqual({ id: "acct-1", version: 1 });
-    expect(await accounts.compareAndSetVersion("acct-1", 1)).toBe(true);
-    expect(await accounts.compareAndSetVersion("other", 0)).toBe(false);
+    expect(await accounts.compareAndSetVersion("acct-1", 0, "k1")).toEqual({ previousKey: null });
+    expect(await accounts.compareAndSetVersion("acct-1", 0, "k-stale")).toBeNull();
+    expect(await accounts.findByTokenHash("token-acct-1")).toEqual({ id: "acct-1", version: 1, snapshotKey: "k1" });
+    expect(await accounts.compareAndSetVersion("acct-1", 1, "k2")).toEqual({ previousKey: "k1" });
+    expect(await accounts.compareAndSetVersion("other", 0, "k")).toBeNull();
   });
 
   it("counts hits up to the limit, separately per window", async () => {

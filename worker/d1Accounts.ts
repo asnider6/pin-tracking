@@ -15,13 +15,13 @@ export type SqlDatabase = {
   batch(statements: SqlStatement[]): Promise<{ meta: { changes: number } }[]>;
 };
 
-type AccountRow = { id: string; version: number };
+type AccountRow = { id: string; version: number; snapshot_key: string | null };
 type CountRow = { count: number };
 
 export const d1Accounts = (db: SqlDatabase): Accounts => {
   const findAccount = async (sql: string, value: string): Promise<Account | null> => {
     const row = await db.prepare(sql).bind(value).first<AccountRow>();
-    return row ? { id: row.id, version: Number(row.version) } : null;
+    return row ? { id: row.id, version: Number(row.version), snapshotKey: row.snapshot_key } : null;
   };
 
   const count = async (sql: string, ...values: unknown[]): Promise<number> => {
@@ -54,7 +54,7 @@ export const d1Accounts = (db: SqlDatabase): Accounts => {
       return account?.meta.changes === 1;
     },
 
-    findByCodeHash: (codeHash) => findAccount("SELECT id, version FROM accounts WHERE code_hash = ?", codeHash),
+    findByCodeHash: (codeHash) => findAccount("SELECT id, version, snapshot_key FROM accounts WHERE code_hash = ?", codeHash),
 
     addDevice: async (device) => {
       await insertDevice(device).run();
@@ -62,7 +62,7 @@ export const d1Accounts = (db: SqlDatabase): Accounts => {
 
     findByTokenHash: (tokenHash) =>
       findAccount(
-        "SELECT accounts.id, accounts.version FROM devices JOIN accounts ON accounts.id = devices.account_id WHERE devices.token_hash = ?",
+        "SELECT accounts.id, accounts.version, accounts.snapshot_key FROM devices JOIN accounts ON accounts.id = devices.account_id WHERE devices.token_hash = ?",
         tokenHash,
       ),
 
@@ -70,12 +70,18 @@ export const d1Accounts = (db: SqlDatabase): Accounts => {
       await db.prepare("DELETE FROM devices WHERE token_hash = ?").bind(tokenHash).run();
     },
 
-    compareAndSetVersion: async (accountId, expected) => {
-      const result = await db
-        .prepare("UPDATE accounts SET version = version + 1 WHERE id = ? AND version = ?")
+    compareAndSetVersion: async (accountId, expected, snapshotKey) => {
+      const current = await db
+        .prepare("SELECT snapshot_key FROM accounts WHERE id = ? AND version = ?")
         .bind(accountId, expected)
+        .first<{ snapshot_key: string | null }>();
+      if (current === null) return null;
+      const result = await db
+        .prepare("UPDATE accounts SET version = version + 1, snapshot_key = ? WHERE id = ? AND version = ?")
+        .bind(snapshotKey, accountId, expected)
         .run();
-      return result.meta.changes === 1;
+      // The key only changes when the version moves, so if this update won, the key read above is the one it replaced.
+      return result.meta.changes === 1 ? { previousKey: current.snapshot_key } : null;
     },
 
     countAccounts: () => count("SELECT COUNT(*) AS count FROM accounts"),

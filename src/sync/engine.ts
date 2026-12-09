@@ -142,15 +142,19 @@ const mergeAndUpload = async (deps: SyncDeps, pass: Pass): Promise<Merged | Unre
   return mergeAndUpload(deps, { ...pass, attempt: pass.attempt + 1, changed: changedLocally });
 };
 
-/** Step 7. Fetches the photos other devices uploaded; a missing one stays pending for next time. Returns whether any arrived. */
+/**
+ * Step 7. Fetches the photos other devices uploaded; a missing one stays pending for next time. Each photo is saved as it arrives,
+ * so a restore that loses its connection keeps what it has and never holds every photo in memory at once. Returns whether any arrived.
+ */
 const downloadPendingPhotos = async ({ repo, api }: SyncDeps): Promise<boolean> => {
   const pending = (await repo.listPins()).filter((pin) => pin.photo === null && pin.photoHash !== null);
-  const downloaded = await mapInOrder(pending, async (pin) => ({ pin, blob: await api.getPhoto(pin.photoHash ?? "") }));
-  const arrived = downloaded.flatMap(({ pin, blob }) =>
-    blob === null ? [] : [{ pin: { ...pin, photo: blob }, expectedUpdatedAt: pin.updatedAt }],
-  );
-  await repo.putPinsIf(arrived);
-  return arrived.length > 0;
+  const arrived = await mapInOrder(pending, async (pin) => {
+    const blob = await api.getPhoto(pin.photoHash ?? "");
+    if (blob === null) return false;
+    await repo.putPinsIf([{ pin: { ...pin, photo: blob }, expectedUpdatedAt: pin.updatedAt }]);
+    return true;
+  });
+  return arrived.includes(true);
 };
 
 const run = async (deps: SyncDeps): Promise<SyncOutcome> => {

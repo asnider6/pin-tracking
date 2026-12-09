@@ -8,7 +8,8 @@ import { testDatabase } from "./test/sqlite";
 type Call = { method?: string; token?: string; body?: BodyInit; json?: unknown; headers?: Record<string, string>; ip?: string };
 
 const server = (caps: Caps = defaultCaps, putDelayMs = 0) => {
-  const accounts = d1Accounts(testDatabase());
+  const db = testDatabase();
+  const accounts = d1Accounts(db);
   const blobs = memoryBlobs(putDelayMs);
   let now = new Date("2026-12-07T12:00:00.000Z");
   const responses: Response[] = [];
@@ -52,6 +53,8 @@ const server = (caps: Caps = defaultCaps, putDelayMs = 0) => {
     putSnapshot,
     putPhoto,
     responses,
+    /** Makes an account look like one the first version of the server wrote (no snapshot key on record). */
+    forgetSnapshotKey: (accountId: string) => db.prepare("UPDATE accounts SET snapshot_key = NULL WHERE id = ?").bind(accountId).run(),
     setNow: (date: string) => {
       now = new Date(date);
     },
@@ -181,7 +184,8 @@ describe("caps under simultaneous requests", () => {
 
 describe("a failed photo write", () => {
   it("leaves the photo listed as missing, so the next sync uploads it again", async () => {
-    const accounts = d1Accounts(testDatabase());
+    const db = testDatabase();
+    const accounts = d1Accounts(db);
     const working = memoryBlobs();
     const failing = { ...working, put: () => Promise.reject(new Error("R2 down")) };
     const deps = (blobs: typeof working) => ({
@@ -273,6 +277,61 @@ describe("snapshot", () => {
     expect(await errorOf(tooBig)).toMatch(/\w/);
 
     expect((await s.putSnapshot(token, "x".repeat(5_000_000), '"v0"')).status).toBe(200);
+  });
+
+  it("never pairs a new version with the old snapshot while a write is still landing", async () => {
+    const s = server(defaultCaps, 20);
+    const { token } = await s.createAccount();
+    expect((await s.putSnapshot(token, '{"n":1}', '"v0"')).status).toBe(200);
+
+    const landing = s.putSnapshot(token, '{"n":2}', '"v1"');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const during = await s.call("/api/snapshot", { token });
+    expect([during.headers.get("ETag"), await during.text()]).toEqual(['"v1"', '{"n":1}']);
+
+    expect((await landing).status).toBe(200);
+    const after = await s.call("/api/snapshot", { token });
+    expect([after.headers.get("ETag"), await after.text()]).toEqual(['"v2"', '{"n":2}']);
+  });
+
+  it("keeps the winner's snapshot when two devices write the same version at once", async () => {
+    const s = server(defaultCaps, 20);
+    const { token } = await s.createAccount();
+
+    const [first, second] = await Promise.all([
+      s.putSnapshot(token, '{"from":"phone"}', '"v0"'),
+      s.putSnapshot(token, '{"from":"ipad"}', '"v0"'),
+    ]);
+
+    const winner = first.status === 200 ? '{"from":"phone"}' : '{"from":"ipad"}';
+    expect([first.status, second.status].toSorted()).toEqual([200, 412]);
+    expect(await (await s.call("/api/snapshot", { token })).text()).toBe(winner);
+  });
+
+  it("keeps one stored snapshot per account, not one per write", async () => {
+    const s = server();
+    const { token } = await s.createAccount();
+    await s.putSnapshot(token, '{"n":1}', '"v0"');
+    await s.putSnapshot(token, '{"n":2}', '"v1"');
+    await s.putSnapshot(token, '{"n":3}', '"v0"'); // loses: stale
+    await s.putSnapshot(token, '{"n":4}', '"v2"');
+    expect(s.blobs.keys().filter((key) => key.includes("snapshot"))).toHaveLength(1);
+  });
+
+  it("still reads a snapshot stored by the first version of the server, and replaces it on the next write", async () => {
+    const s = server();
+    const { token } = await s.createAccount();
+    expect((await s.putSnapshot(token, '{"n":1}', '"v0"')).status).toBe(200);
+    const [account] = s.blobs.keys().filter((key) => key.includes("snapshot"));
+    const accountId = account?.split("/")[1] ?? "";
+    await s.blobs.put(`accounts/${accountId}/snapshot.json`, new TextEncoder().encode('{"old":true}').buffer, "application/json");
+    await s.forgetSnapshotKey(accountId);
+    await s.blobs.delete(account ?? "");
+
+    expect(await (await s.call("/api/snapshot", { token })).text()).toBe('{"old":true}');
+    expect((await s.putSnapshot(token, '{"n":2}', '"v1"')).status).toBe(200);
+    expect(await (await s.call("/api/snapshot", { token })).text()).toBe('{"n":2}');
+    expect(s.blobs.keys().filter((key) => key.includes("snapshot"))).toHaveLength(1);
   });
 
   it("keeps each account's snapshot to itself", async () => {

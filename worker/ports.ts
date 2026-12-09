@@ -1,6 +1,7 @@
 /** What the handler needs from storage. The Worker wires these to D1 and R2; tests wire them to SQLite in memory and a Map. */
 
-export type Account = { readonly id: string; readonly version: number };
+/** `snapshotKey` is the R2 key of the current version's snapshot; null when none was written since the key moved into D1. */
+export type Account = { readonly id: string; readonly version: number; readonly snapshotKey: string | null };
 
 export type Accounts = {
   /**
@@ -15,8 +16,15 @@ export type Accounts = {
   readonly addDevice: (device: { readonly tokenHash: string; readonly accountId: string; readonly createdAt: string }) => Promise<void>;
   readonly findByTokenHash: (tokenHash: string) => Promise<Account | null>;
   readonly removeDevice: (tokenHash: string) => Promise<void>;
-  /** Moves the account from `expected` to `expected + 1`. False when another device got there first. */
-  readonly compareAndSetVersion: (accountId: string, expected: number) => Promise<boolean>;
+  /**
+   * Moves the account from `expected` to `expected + 1` with its snapshot now at `snapshotKey`, and gives back the key it
+   * replaced. Null when another device got there first.
+   */
+  readonly compareAndSetVersion: (
+    accountId: string,
+    expected: number,
+    snapshotKey: string,
+  ) => Promise<{ readonly previousKey: string | null } | null>;
   readonly countAccounts: () => Promise<number>;
   readonly countPhotos: (accountId: string) => Promise<number>;
   /**
@@ -39,4 +47,5 @@ export type Blobs = {
   readonly get: (key: string) => Promise<Blob | null>;
   readonly put: (key: string, body: ArrayBuffer, type: string) => Promise<void>;
   readonly has: (key: string) => Promise<boolean>;
+  readonly delete: (key: string) => Promise<void>;
 };

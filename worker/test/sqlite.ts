@@ -1,15 +1,19 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { type SqlDatabase, type SqlStatement } from "../d1Accounts";
 
 /**
- * A D1-shaped database over node:sqlite in memory, with the real schema from the first migration.
+ * A D1-shaped database over node:sqlite in memory, with the real schema from every migration, applied in order.
  * It covers what d1Accounts uses: prepare().bind().first()/all()/run() and batch() (in one transaction, like D1).
  */
 export const testDatabase = (): SqlDatabase => {
   const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync(join(import.meta.dirname, "../migrations/0001_init.sql"), "utf8"));
+  const migrations = join(import.meta.dirname, "../migrations");
+  readdirSync(migrations)
+    .filter((name) => name.endsWith(".sql"))
+    .toSorted()
+    .forEach((name) => db.exec(readFileSync(join(migrations, name), "utf8")));
 
   const statement = (sql: string, values: readonly unknown[]): SqlStatement & { runNow: () => { meta: { changes: number } } } => {
     const args = values as SQLInputValue[];

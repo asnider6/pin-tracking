@@ -47,17 +47,31 @@ describe("OnlineBackup", () => {
   it("turns on, then shows the new code for her to save, as a password field a password manager can offer to keep", async () => {
     const { sync, rerender } = setup();
     await userEvent.click(screen.getByRole("button", { name: "Turn on online backup" }));
+    await userEvent.click(screen.getByRole("button", { name: "Make a new backup" }));
     expect(sync.turnOn).toHaveBeenCalledTimes(1);
     rerender({ status: "syncing", code: CODE });
     const field = await screen.findByLabelText("Your code");
     expect((field as HTMLInputElement).value).toBe(CODE);
     expect(field.getAttribute("autocomplete")).toBe("new-password");
     const username = document.querySelector<HTMLInputElement>('input[autocomplete="username"]');
-    expect(username?.value).toBe("My Pins");
+    // Named after the code's first word, so a second account's code is saved beside the first in Passwords, never over it.
+    expect(username?.value).toBe("My Pins (abandon)");
     expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
     expect(
       screen.getByText("Save this code somewhere safe, like Passwords or Notes. You need it to get your pins back on a new phone or iPad."),
     ).toBeTruthy();
+  });
+
+  it("asks before making a new backup, pointing to the code she may already have", async () => {
+    const { sync } = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Turn on online backup" }));
+    expect(sync.turnOn).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Used online backup before, on this or another phone or iPad? Use your code instead, or your pins won't come back."),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Use my code" }));
+    expect(screen.getByLabelText("Your code").getAttribute("autocomplete")).toBe("current-password");
+    expect(sync.turnOn).not.toHaveBeenCalled();
   });
 
   it("says so when it can't be turned on", async () => {
@@ -70,6 +84,8 @@ describe("OnlineBackup", () => {
     await userEvent.click(screen.getByRole("button", { name: "I already have a code" }));
     const field = screen.getByLabelText("Your code");
     expect(field.getAttribute("autocomplete")).toBe("current-password");
+    // Left empty so the password manager can fill in whichever saved code is hers.
+    expect(document.querySelector<HTMLInputElement>('input[autocomplete="username"]')?.value).toBe("");
     await userEvent.type(field, CODE);
     await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
     expect(sync.useCode).toHaveBeenCalledWith(CODE);

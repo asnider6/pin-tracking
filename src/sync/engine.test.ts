@@ -205,6 +205,32 @@ describe("syncOnce", () => {
       expect(await local.repo.getMeta("lastSyncedAt")).toBe("2026-12-01T00:00:00.000Z");
     });
 
+    it("keeps the photos that arrived before the connection dropped", async () => {
+      const server = newServer();
+      const seed = await device(server);
+      const names = ["One", "Two", "Three", "Four", "Five"];
+      await seed.repo.putPins(names.map((name) => pin(name, { photo: jpeg(`${name}-bytes`) })));
+      await seed.sync();
+
+      const fresh = await device(server);
+      const base = apiFor(server);
+      const served = { count: 0 };
+      const dropping: SyncApi = {
+        ...base,
+        getPhoto: async (hash) => {
+          served.count += 1;
+          if (served.count === 3) throw syncError("offline");
+          return base.getPhoto(hash);
+        },
+      };
+
+      expect(await fresh.sync(dropping)).toMatchObject({ ok: false, reason: "offline" });
+      expect((await fresh.repo.listPins()).filter((p) => p.photo !== null)).toHaveLength(2);
+
+      expect(await fresh.sync()).toMatchObject({ ok: true, changedLocally: true });
+      expect((await fresh.repo.listPins()).filter((p) => p.photo !== null)).toHaveLength(5);
+    });
+
     it("reports a 401 as signed-out", async () => {
       const server = newServer();
       const a = await device(server);

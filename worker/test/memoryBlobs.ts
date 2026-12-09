@@ -10,6 +10,9 @@ export const memoryBlobs = (putDelayMs = 0): Blobs & { readonly keys: () => stri
       store.set(key, { body: body.slice(0), type });
     },
     has: async (key) => store.has(key),
+    delete: async (key) => {
+      store.delete(key);
+    },
     keys: () => [...store.keys()],
   };
 };

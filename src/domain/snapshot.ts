@@ -138,11 +138,43 @@ const latestBy = <T extends { readonly id: string }>(items: readonly T[], time: 
 const adoptRemote = (remote: SnapshotPin, local: Pin | undefined): Pin =>
   local !== undefined && local.photoHash === remote.photoHash ? { ...remote, photo: local.photo } : { ...remote, photo: null };
 
+// ---- Ties: the same updatedAt with a different photo, most often because one device shrank its photo (shrinking keeps updatedAt).
+// Every device must pick the same version from its own side, or each keeps re-uploading its own and one waits forever for a photo.
+// Snapshots carry no bytes, so a device knows only whether it holds the photo itself, and it must never drop its bytes for a photo
+// it can't download.
+
+const isPhotoTie = (local: Pin, remote: SnapshotPin): boolean =>
+  local.updatedAt === remote.updatedAt && local.photoHash !== remote.photoHash;
+
+/** Between two photos held on devices, the higher hash wins: an arbitrary order, but every device sees the same one. */
+const outranks = (remote: SnapshotPin, local: Pin): boolean => remote.photoHash !== null && remote.photoHash > (local.photoHash ?? "");
+
+/**
+ * Without bytes this device has nothing to lose, so it takes any photo over none. With bytes it gives them up only for a photo that
+ * outranks them and that the server already holds.
+ */
+const takesRemotePhoto = (local: Pin, remote: SnapshotPin, onServer: ReadonlySet<string>): boolean =>
+  local.photo === null ? remote.photoHash !== null : outranks(remote, local) && onServer.has(remote.photoHash ?? "");
+
+/** The other device's photos that would win a tie if the server has them: ask it before merging, and pass the answer to the merge. */
+export const photosToCheck = (localPins: readonly Pin[], remote: Snapshot): readonly string[] => {
+  const remotePins = latestBy(remote.pins, (pin) => pin.updatedAt);
+  return [...latestBy(localPins, (pin) => pin.updatedAt).values()].flatMap((local) => {
+    const other = remotePins.get(local.id);
+    return other !== undefined && other.photoHash !== null && local.photo !== null && isPhotoTie(local, other) && outranks(other, local)
+      ? [other.photoHash]
+      : [];
+  });
+};
+
 type Winner = { readonly pin: Pin; readonly fromRemote: boolean };
 
-const pickVersion = (local: Pin | undefined, remote: SnapshotPin | undefined): Winner | null => {
+const remoteWins = (local: Pin, remote: SnapshotPin, onServer: ReadonlySet<string>): boolean =>
+  remote.updatedAt > local.updatedAt || (isPhotoTie(local, remote) && takesRemotePhoto(local, remote, onServer));
+
+const pickVersion = (local: Pin | undefined, remote: SnapshotPin | undefined, onServer: ReadonlySet<string>): Winner | null => {
   if (remote === undefined) return local === undefined ? null : { pin: local, fromRemote: false };
-  if (local !== undefined && local.updatedAt >= remote.updatedAt) return { pin: local, fromRemote: false };
+  if (local !== undefined && !remoteWins(local, remote, onServer)) return { pin: local, fromRemote: false };
   return { pin: adoptRemote(remote, local), fromRemote: true };
 };
 
@@ -153,6 +185,8 @@ export const mergeSnapshot = (
   local: { readonly pins: readonly Pin[]; readonly deleted: readonly Tombstone[] },
   remote: Snapshot,
   now: Date,
+  /** Which of `photosToCheck`'s photos the server holds. */
+  onServer: ReadonlySet<string> = new Set(),
 ): MergeResult => {
   const localPins = latestBy(local.pins, (pin) => pin.updatedAt);
   const remotePins = latestBy(remote.pins, (pin) => pin.updatedAt);
@@ -165,7 +199,7 @@ export const mergeSnapshot = (
   const pinIds = [...new Set([...local.pins, ...remote.pins].map((pin) => pin.id))];
 
   const winners = pinIds
-    .map((id) => pickVersion(localPins.get(id), remotePins.get(id)))
+    .map((id) => pickVersion(localPins.get(id), remotePins.get(id), onServer))
     .filter((winner): winner is Winner => winner !== null && survives(winner.pin, tombstones.get(winner.pin.id)));
   const pins = winners.map((winner) => winner.pin);
   const kept = new Set(pins.map((pin) => pin.id));

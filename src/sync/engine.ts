@@ -1,5 +1,5 @@
 import type { Pin } from "../domain/pin";
-import { mergeSnapshot, parseSnapshot, type Snapshot, type Tombstone } from "../domain/snapshot";
+import { mergeSnapshot, parseSnapshot, photosToCheck, type Snapshot, type Tombstone } from "../domain/snapshot";
 import type { Repo } from "../storage/repo";
 import { sha256Hex } from "../storage/hash";
 import { isSyncError, syncError, type SyncApi, type SyncErrorKind } from "./api";
@@ -114,6 +114,13 @@ const sendPhotos = async (api: SyncApi, photos: readonly (readonly [string, Blob
   return refused ? photos.map(([hash]) => hash) : sendPhotos(api, rest);
 };
 
+/** Which of these photos the server holds. Ties are rare, so most syncs have nothing to ask and send no request. */
+const photosOnServer = async (api: SyncApi, hashes: readonly string[]): Promise<ReadonlySet<string>> => {
+  if (hashes.length === 0) return new Set();
+  const missing = new Set(await api.missingPhotos(hashes));
+  return new Set(hashes.filter((hash) => !missing.has(hash)));
+};
+
 type Pass = { readonly startedAt: Date; readonly attempt: number; readonly changed: boolean };
 type Merged = { readonly changedLocally: boolean; readonly skipped: number };
 
@@ -126,7 +133,8 @@ const mergeAndUpload = async (deps: SyncDeps, pass: Pass): Promise<Merged | Unre
   if (remote.text !== null && parsed === null) return "unreadable";
 
   const local = await repo.listPins();
-  const result = mergeSnapshot({ pins: local, deleted: await tombstonesOf(repo) }, parsed ?? EMPTY, pass.startedAt);
+  const onServer = await photosOnServer(api, photosToCheck(local, parsed ?? EMPTY));
+  const result = mergeSnapshot({ pins: local, deleted: await tombstonesOf(repo) }, parsed ?? EMPTY, pass.startedAt, onServer);
   const seen = new Map(local.map((pin) => [pin.id, pin.updatedAt]));
   await repo.putPinsIf(result.toPut.map((pin) => ({ pin, expectedUpdatedAt: seen.get(pin.id) ?? null })));
   await repo.deletePinsIf(result.toDelete.map(({ id, deletedAt }) => ({ id, deletedAt, expectedUpdatedAt: seen.get(id) ?? "" })));

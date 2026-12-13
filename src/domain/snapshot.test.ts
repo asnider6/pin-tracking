@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newPin, type Pin } from "./pin";
-import { mergeSnapshot, parseSnapshot, toSnapshot, type Snapshot, type Tombstone } from "./snapshot";
+import { mergeSnapshot, parseSnapshot, photosToCheck, toSnapshot, type Snapshot, type Tombstone } from "./snapshot";
 
 const t1 = "2026-11-01T00:00:00.000Z";
 const t2 = "2026-11-15T00:00:00.000Z";
@@ -109,6 +109,82 @@ describe("mergeSnapshot", () => {
     expect(result.pins[0]?.photo).toBeNull();
     expect(result.pins[0]?.photoHash).toBe(hashB);
     expect(result.toPut).toEqual(result.pins);
+  });
+
+  describe("a tie: same updatedAt, different photo", () => {
+    const photo = () => new Blob(["png"], { type: "image/png" });
+    const merge = (local: Pin, remote: Pin, onServer: readonly string[] = []) =>
+      mergeSnapshot({ pins: [local], deleted: [] }, remoteOf([remote]), now, new Set(onServer));
+
+    it("takes the other photo when this device is only waiting for one", () => {
+      const waiting = at(t1, { photoHash: hashB });
+      const result = merge(waiting, { ...waiting, photoHash: hashA });
+      expect(result.pins[0]).toMatchObject({ photo: null, photoHash: hashA });
+      expect(result.toPut).toEqual(result.pins);
+    });
+
+    it("takes the other photo when this device has none", () => {
+      const without = at(t1);
+      const result = merge(without, { ...without, photoHash: hashA });
+      expect(result.pins[0]).toMatchObject({ photo: null, photoHash: hashA });
+    });
+
+    it("keeps waiting for a photo rather than take a version with none", () => {
+      const waiting = at(t1, { photoHash: hashA });
+      const result = merge(waiting, { ...waiting, photoHash: null });
+      expect(result.pins).toEqual([waiting]);
+      expect(result.toPut).toEqual([]);
+    });
+
+    it("keeps this device's photo over a version with none", () => {
+      const holding = at(t1, { photo: photo(), photoHash: hashA });
+      const result = merge(holding, { ...holding, photo: null, photoHash: null });
+      expect(result.pins).toEqual([holding]);
+    });
+
+    it("gives up this device's photo for one that outranks it and is on the server", () => {
+      const holding = at(t1, { photo: photo(), photoHash: hashA });
+      const result = merge(holding, { ...holding, photo: null, photoHash: hashB }, [hashB]);
+      expect(result.pins[0]).toMatchObject({ photo: null, photoHash: hashB });
+      expect(result.toPut).toEqual(result.pins);
+    });
+
+    it("never gives up this device's photo for one the server doesn't have", () => {
+      const holding = at(t1, { photo: photo(), photoHash: hashA });
+      const result = merge(holding, { ...holding, photo: null, photoHash: hashB });
+      expect(result.pins).toEqual([holding]);
+      expect(result.snapshot.pins[0]?.photoHash).toBe(hashA);
+    });
+
+    it("keeps this device's photo when it outranks the other", () => {
+      const holding = at(t1, { photo: photo(), photoHash: hashB });
+      const result = merge(holding, { ...holding, photo: null, photoHash: hashA }, [hashA, hashB]);
+      expect(result.pins).toEqual([holding]);
+    });
+
+    it("lets two devices holding different photos settle on the same one", () => {
+      const onA = at(t1, { photo: photo(), photoHash: hashA });
+      const onB = { ...onA, photo: photo(), photoHash: hashB };
+      const fromA = merge(onA, onB, [hashA, hashB]);
+      const fromB = merge(onB, onA, [hashA, hashB]);
+      expect(fromA.snapshot).toEqual(fromB.snapshot);
+    });
+  });
+
+  describe("photosToCheck", () => {
+    const holding = at(t1, { photo: new Blob(["png"]), photoHash: hashA });
+
+    it("lists the other device's photo when it would win a tie if the server has it", () => {
+      expect(photosToCheck([holding], remoteOf([{ ...holding, photoHash: hashB }]))).toEqual([hashB]);
+    });
+
+    it("lists nothing when the other photo is outranked, the times differ, or this device holds no photo", () => {
+      const lower = at(t1, { photo: new Blob(["png"]), photoHash: hashB });
+      const waiting = at(t1, { photoHash: hashA });
+      expect(photosToCheck([lower], remoteOf([{ ...lower, photoHash: hashA }]))).toEqual([]);
+      expect(photosToCheck([holding], remoteOf([{ ...holding, photoHash: hashB, updatedAt: t2 }]))).toEqual([]);
+      expect(photosToCheck([waiting], remoteOf([{ ...waiting, photoHash: hashB }]))).toEqual([]);
+    });
   });
 
   it("drops tombstones older than 30 days", () => {

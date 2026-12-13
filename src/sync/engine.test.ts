@@ -442,6 +442,56 @@ describe("syncOnce", () => {
     });
   });
 
+  describe("two devices with different photos for the same edit", () => {
+    const big = () => new Blob([new Uint8Array(MIB + 1)], { type: "image/jpeg" });
+    const photoOn = async (repo: Repo) => (await repo.listPins())[0]?.photo?.text();
+
+    it("settles on a photo shrunk after another device started waiting for the original", async () => {
+      const server = newServer();
+      const shrinks = { yet: false };
+      const a = await device(server, async () => (shrinks.yet ? jpeg("small") : null));
+      const b = await device(server);
+      await a.repo.putPins([pin("Big", { photo: big() })]);
+      await a.sync(); // too big to send: its hash goes up, the photo stays on A
+      await b.sync(); // B waits for a photo that will never arrive
+
+      shrinks.yet = true;
+      await a.sync(); // same updatedAt, new photo
+      await b.sync();
+      expect(await photoOn(b.repo)).toBe("small");
+
+      const puts = server.puts;
+      await a.sync();
+      await b.sync();
+      expect(server.puts).toBe(puts); // nothing keeps changing the snapshot
+    });
+
+    it("never drops a photo for one the server doesn't have, and still settles on one", async () => {
+      const server = newServer();
+      const a = await device(server);
+      const b = await device(server);
+      const [high, low] =
+        (await hashOf("photo-one")) > (await hashOf("photo-two")) ? ["photo-one", "photo-two"] : ["photo-two", "photo-one"];
+      const shared = pin("Stitch");
+      await a.repo.putPins([{ ...shared, photo: jpeg(high) }]);
+      await b.repo.putPins([{ ...shared, photo: jpeg(low) }]);
+
+      await a.sync(failing(apiFor(server), "putPhoto", syncError("server", "Too many changes backed up today.")));
+      await b.sync(); // A's photo outranks B's but isn't on the server: B keeps its own
+      expect(await photoOn(b.repo)).toBe(low);
+
+      await a.sync();
+      await b.sync();
+      expect(await photoOn(a.repo)).toBe(high);
+      expect(await photoOn(b.repo)).toBe(high);
+
+      const puts = server.puts;
+      await a.sync();
+      await b.sync();
+      expect(server.puts).toBe(puts);
+    });
+  });
+
   it("doesn't upload the snapshot when nothing changed", async () => {
     const server = newServer();
     const a = await device(server);
